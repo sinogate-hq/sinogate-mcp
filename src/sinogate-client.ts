@@ -31,20 +31,42 @@ export function portalUrlForHostname(hostname: string): string {
   return `https://${hostname.replace(/^api\./, '')}`
 }
 
-/** 只透传平台已声明（非空）的视频参数，空数组视为未声明，不伪造默认值。 */
-function videoOptionsOf(params: PublicCatalogModel['generation_params']): { video_options?: NonNullable<ListedModel['video_options']> } {
-  if (!params) return {}
-  const durations = params.video_durations?.length ? params.video_durations : undefined
-  const resolutions = params.video_resolutions?.length ? params.video_resolutions : undefined
-  const ratios = params.video_ratios?.length ? params.video_ratios : undefined
-  if (!durations && !resolutions && !ratios) return {}
-  return {
-    video_options: {
+/**
+ * 把平台声明的模型能力透传给调用方。空数组 / 空值视为未声明，不伪造默认值。
+ * 覆盖：参考图上限、图片尺寸、视频时长/分辨率/比例、上下文与速率上限。
+ */
+function capabilitiesOf(catalog: PublicCatalogModel | undefined): Partial<ListedModel> {
+  if (!catalog) return {}
+  const out: Partial<ListedModel> = {}
+  const maxImages = catalog.max_input_images
+  if (typeof maxImages === 'number' && maxImages > 0) {
+    out.max_input_images = maxImages
+  }
+  const params = catalog.generation_params
+  const sizes = nonEmpty(params?.image_sizes)
+  if (sizes) out.image_options = { sizes }
+  const durations = nonEmpty(params?.video_durations)
+  const resolutions = nonEmpty(params?.video_resolutions)
+  const ratios = nonEmpty(params?.video_ratios)
+  if (durations || resolutions || ratios) {
+    out.video_options = {
       ...(durations ? { durations } : {}),
       ...(resolutions ? { resolutions } : {}),
       ...(ratios ? { ratios } : {}),
-    },
+    }
   }
+  const limits = catalog.limits ?? {}
+  const limitOut: NonNullable<ListedModel['limits']> = {}
+  for (const key of ['rpm', 'tpm', 'context_window', 'max_input_tokens', 'max_output_tokens'] as const) {
+    const value = limits[key]
+    if (typeof value === 'number' && value > 0) limitOut[key] = value
+  }
+  if (Object.keys(limitOut).length > 0) out.limits = limitOut
+  return out
+}
+
+function nonEmpty<T>(values: T[] | undefined): T[] | undefined {
+  return values && values.length > 0 ? values : undefined
 }
 
 export function brandLabelForHostname(hostname: string): string {
@@ -117,8 +139,16 @@ type PublicCatalogModel = {
     per_image?: number
     billing_expr?: string
   }
-  limits?: Record<string, unknown>
+  limits?: {
+    rpm?: number | null
+    tpm?: number | null
+    context_window?: number | null
+    max_input_tokens?: number | null
+    max_output_tokens?: number | null
+  }
+  max_input_images?: number
   generation_params?: {
+    image_sizes?: string[]
     video_durations?: number[]
     video_resolutions?: string[]
     video_ratios?: string[]
@@ -148,11 +178,27 @@ export type ListedModel = {
     per_image?: number
     billing_expr?: string
   } | null
-  /** 已声明的视频参数；只列出平台声明的维度，缺失表示未声明（以接口报错为准）。 */
+  /** 平台声明的能力；字段缺失表示未声明，以接口报错为准，不要猜。 */
+  free: boolean
+  /** 参考图/编辑能力：可接受的最大参考图张数；0 或缺失表示不支持参考图。 */
+  max_input_images?: number
+  /** 已声明的图片尺寸（如 1024x1024）。 */
+  image_options?: {
+    sizes?: string[]
+  }
+  /** 已声明的视频参数（时长 / 分辨率 / 比例）。 */
   video_options?: {
     durations?: number[]
     resolutions?: string[]
     ratios?: string[]
+  }
+  /** 已声明的上下文与速率上限，只包含平台给出的非空值。 */
+  limits?: {
+    rpm?: number
+    tpm?: number
+    context_window?: number
+    max_input_tokens?: number
+    max_output_tokens?: number
   }
   pricing_url: string
 }
@@ -360,7 +406,8 @@ export class SinoGateClient {
           ...(price.per_image == null ? {} : { per_image: price.per_image }),
           ...(price.billing_expr ? { billing_expr: price.billing_expr } : {}),
         } : null,
-        ...videoOptionsOf(catalog?.generation_params),
+        free: catalog?.free ?? false,
+        ...capabilitiesOf(catalog),
         pricing_url: this.pricingUrl,
       }
     })
