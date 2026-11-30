@@ -57,7 +57,7 @@ const chatOptions = {
 function createServer() {
   const server = new McpServer({
     name: 'sinogate-mcp',
-    version: '0.2.7',
+    version: '0.2.8',
   })
   registerTools(server)
   return server
@@ -263,8 +263,12 @@ server.registerTool(
         .describe('Aspect ratio (default 16:9). 21:9 is accepted only by models that list it.'),
       callback_url: z.string().url().max(2048).optional()
         .describe('Optional public HTTPS webhook URL for terminal status. localhost/private networks are rejected by the API.'),
-      image_url: z.string().url().max(2048).optional()
-        .describe('Optional i2v first-frame / reference image (public HTTPS). Required for models whose id contains -i2v.'),
+      image_url: z.string().min(1).max(28_000_000).refine(
+        (value) => /^data:image\/(jpeg|png|webp|bmp);base64,/i.test(value)
+          || (value.length <= 2048 && /^https:\/\//i.test(value) && z.string().url().safeParse(value).success),
+        { message: 'image_url must be a public https URL (max 2048 chars) or a base64 data:image/ URL' },
+      ).optional()
+        .describe('Optional i2v first-frame / reference image: a public HTTPS URL, or a base64 data URL (data:image/jpeg|png|webp|bmp;base64,..., at most 20 MB decoded). Required for models whose id contains -i2v.'),
       extra: z.record(z.string(), z.unknown()).optional()
         .describe('Optional provider passthrough (bailian allowlist). Unknown keys are rejected by the API.'),
       idempotency_key: z.string().min(1).max(128).optional()
