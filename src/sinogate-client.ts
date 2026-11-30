@@ -468,7 +468,11 @@ export class SinoGateClient {
 
     if (!response.ok) {
       const apiMessage = getApiErrorMessage(body).replaceAll(this.apiKey, '[redacted]')
-      throw new Error(`${label} API returned HTTP ${response.status}${apiMessage ? `: ${apiMessage}` : '.'}`)
+      const fields = getApiErrorFields(body)
+      throw new SinoGateApiError(
+        `${label} API returned HTTP ${response.status}${apiMessage ? `: ${apiMessage}` : '.'}`,
+        { status: response.status, ...fields },
+      )
     }
     return body as T
   }
@@ -500,6 +504,43 @@ function getApiErrorMessage(body: unknown): string {
   return typeof record.message === 'string' ? record.message.slice(0, 500) : ''
 }
 
+export class SinoGateApiError extends Error {
+  readonly status: number
+  readonly code: string | undefined
+  readonly type: string | undefined
+  readonly retryable: boolean | undefined
+
+  constructor(message: string, fields: { status: number; code?: string; type?: string; retryable?: boolean }) {
+    super(message)
+    this.name = 'SinoGateApiError'
+    this.status = fields.status
+    this.code = fields.code
+    this.type = fields.type
+    this.retryable = fields.retryable
+  }
+}
+
+function getApiErrorFields(body: unknown): { code?: string; type?: string; retryable?: boolean } {
+  if (!body || typeof body !== 'object') return {}
+  const error = (body as Record<string, unknown>).error
+  if (!error || typeof error !== 'object') return {}
+  const record = error as Record<string, unknown>
+  const out: { code?: string; type?: string; retryable?: boolean } = {}
+  if (typeof record.code === 'string' && record.code) out.code = record.code.slice(0, 100)
+  if (typeof record.type === 'string' && record.type) out.type = record.type.slice(0, 100)
+  if (typeof record.retryable === 'boolean') out.retryable = record.retryable
+  return out
+}
+
+/** Error text for MCP clients: includes the API error code, type, and retryable flag when present. */
 export function messageOf(error: unknown): string {
+  if (error instanceof SinoGateApiError) {
+    const parts = [
+      error.code ? `code=${error.code}` : '',
+      error.type ? `type=${error.type}` : '',
+      error.retryable === undefined ? '' : `retryable=${error.retryable}`,
+    ].filter(Boolean)
+    return parts.length > 0 ? `${error.message} [${parts.join(', ')}]` : error.message
+  }
   return error instanceof Error ? error.message : String(error)
 }

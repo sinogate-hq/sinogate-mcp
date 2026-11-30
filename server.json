@@ -3,13 +3,13 @@
   "name": "ai.sinogate/mcp",
   "title": "SinoGate / 深空渡 MCP Server",
   "description": "Use SinoGate or 深空渡 chat, image, and video APIs from MCP clients.",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "websiteUrl": "https://sinogate.ai",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@sinogate/mcp",
-      "version": "0.2.5",
+      "version": "0.2.6",
       "transport": {
         "type": "stdio"
       },

@@ -13,7 +13,7 @@ Each generation call uses your own API key. The matching site bills those reques
 
 ### Image
 - `sinogate_generate_image` — Synchronous text-to-image. Returns temporary URL(s) or base64. Images are not stored (~24h URLs).
-- `sinogate_edit_image` — Synchronous reference-image edit (`POST /v1/images/edits`). Accepts data URL or platform asset HTTPS URL (no mask inpainting).
+- `sinogate_edit_image` — Synchronous reference-image edit (`POST /v1/images/edits`). Accepts a data URL or a public HTTPS image URL that the upstream provider downloads itself (no mask inpainting).
 
 ### Video (async; no hidden polling)
 - `sinogate_submit_video` — Submit a job; returns `id` immediately. Supports optional `callback_url`, `image_url` (i2v), `extra`, and `idempotency_key`.
@@ -47,7 +47,7 @@ OpenAPI: [api.sinogate.ai/openapi.json](https://api.sinogate.ai/openapi.json) ·
   "mcpServers": {
     "sinogate": {
       "command": "npx",
-      "args": ["-y", "@sinogate/mcp@0.2.5"],
+      "args": ["-y", "@sinogate/mcp@0.2.6"],
       "env": {
         "SINOGATE_API_KEY": "sk-sg-your-key"
       }
@@ -65,7 +65,7 @@ Either use the 深空渡 key alias (defaults to the domestic API):
   "mcpServers": {
     "shenkongdu": {
       "command": "npx",
-      "args": ["-y", "@sinogate/mcp@0.2.5"],
+      "args": ["-y", "@sinogate/mcp@0.2.6"],
       "env": {
         "SHENKONGDU_API_KEY": "skd-your-key"
       }
@@ -81,7 +81,7 @@ Or keep `SINOGATE_API_KEY` and set the domestic Base URL explicitly:
   "mcpServers": {
     "shenkongdu": {
       "command": "npx",
-      "args": ["-y", "@sinogate/mcp@0.2.5"],
+      "args": ["-y", "@sinogate/mcp@0.2.6"],
       "env": {
         "SINOGATE_API_KEY": "skd-your-key",
         "SINOGATE_BASE_URL": "https://api.shenkongdu.com/v1"
@@ -98,13 +98,13 @@ Restart the client after saving.
 Overseas:
 
 ```sh
-claude mcp add sinogate -e SINOGATE_API_KEY=sk-sg-your-key -- npx -y @sinogate/mcp@0.2.5
+claude mcp add sinogate -e SINOGATE_API_KEY=sk-sg-your-key -- npx -y @sinogate/mcp@0.2.6
 ```
 
 深空渡:
 
 ```sh
-claude mcp add shenkongdu -e SHENKONGDU_API_KEY=skd-your-key -- npx -y @sinogate/mcp@0.2.5
+claude mcp add shenkongdu -e SHENKONGDU_API_KEY=skd-your-key -- npx -y @sinogate/mcp@0.2.6
 ```
 
 ## Configuration
