@@ -57,7 +57,7 @@ const chatOptions = {
 function createServer() {
   const server = new McpServer({
     name: 'sinogate-mcp',
-    version: '0.2.3',
+    version: '0.2.4',
   })
   registerTools(server)
   return server
@@ -102,7 +102,7 @@ server.registerTool(
   'sinogate_list_models',
   {
     title: 'List models and prices',
-    description: 'List currently available SinoGate / 深空渡 models, modalities, thinking support, and public prices. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision). Prices link to the official pricing page for the configured site.',
+    description: 'List currently available SinoGate / 深空渡 models, modalities, thinking support, and public prices. For video models, video_options lists the declared durations, resolutions, and ratios the model accepts (a field is omitted when not declared). Do not infer supported resolutions from billing_expr price bands. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision). Prices link to the official pricing page for the configured site.',
     inputSchema: {
       provider: z.string().min(1).max(64).optional().describe('Optional provider filter, for example qwen or deepseek.'),
       modality: z.enum(['chat', 'image', 'video', 'vision']).optional()
@@ -258,7 +258,7 @@ server.registerTool(
       prompt: z.string().min(1).max(10_000).describe('Video description (Chinese or English).'),
       duration: z.number().int().min(2).max(15).optional().describe('Length in seconds (2–15, default 5).'),
       resolution: z.enum(['480P', '720P', '1080P']).optional()
-        .describe('Optional. Omit to use the model default: 1080P if the model supports it, otherwise its highest supported resolution (e.g. 720P for seedance-2.0-mini). Models reject values they do not support and the error lists the allowed ones.'),
+        .describe('Optional. Check video_options.resolutions from sinogate_list_models for this model before setting it. Omit to use the model default: 1080P if the model supports it, otherwise its highest supported resolution. Models reject values they do not support and the error lists the allowed ones.'),
       ratio: z.enum(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']).optional()
         .describe('Aspect ratio (default 16:9). 21:9 is accepted only by models that list it.'),
       callback_url: z.string().url().max(2048).optional()

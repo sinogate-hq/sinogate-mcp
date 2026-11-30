@@ -31,6 +31,22 @@ export function portalUrlForHostname(hostname: string): string {
   return `https://${hostname.replace(/^api\./, '')}`
 }
 
+/** 只透传平台已声明（非空）的视频参数，空数组视为未声明，不伪造默认值。 */
+function videoOptionsOf(params: PublicCatalogModel['generation_params']): { video_options?: NonNullable<ListedModel['video_options']> } {
+  if (!params) return {}
+  const durations = params.video_durations?.length ? params.video_durations : undefined
+  const resolutions = params.video_resolutions?.length ? params.video_resolutions : undefined
+  const ratios = params.video_ratios?.length ? params.video_ratios : undefined
+  if (!durations && !resolutions && !ratios) return {}
+  return {
+    video_options: {
+      ...(durations ? { durations } : {}),
+      ...(resolutions ? { resolutions } : {}),
+      ...(ratios ? { ratios } : {}),
+    },
+  }
+}
+
 export function brandLabelForHostname(hostname: string): string {
   const kind = siteKindFromHostname(hostname)
   if (kind === 'domestic') return '深空渡'
@@ -102,6 +118,11 @@ type PublicCatalogModel = {
     billing_expr?: string
   }
   limits?: Record<string, unknown>
+  generation_params?: {
+    video_durations?: number[]
+    video_resolutions?: string[]
+    video_ratios?: string[]
+  }
 }
 
 type OpenAiModelsResponse = { data?: ModelInfo[] }
@@ -127,6 +148,12 @@ export type ListedModel = {
     per_image?: number
     billing_expr?: string
   } | null
+  /** 已声明的视频参数；只列出平台声明的维度，缺失表示未声明（以接口报错为准）。 */
+  video_options?: {
+    durations?: number[]
+    resolutions?: string[]
+    ratios?: string[]
+  }
   pricing_url: string
 }
 
@@ -333,6 +360,7 @@ export class SinoGateClient {
           ...(price.per_image == null ? {} : { per_image: price.per_image }),
           ...(price.billing_expr ? { billing_expr: price.billing_expr } : {}),
         } : null,
+        ...videoOptionsOf(catalog?.generation_params),
         pricing_url: this.pricingUrl,
       }
     })
