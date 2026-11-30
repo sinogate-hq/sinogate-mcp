@@ -57,7 +57,7 @@ const chatOptions = {
 function createServer() {
   const server = new McpServer({
     name: 'sinogate-mcp',
-    version: '0.2.5',
+    version: '0.2.6',
   })
   registerTools(server)
   return server
@@ -215,12 +215,12 @@ server.registerTool(
   'sinogate_edit_image',
   {
     title: 'Edit an image with reference image(s)',
-    description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image (data URL or platform asset HTTPS URL). Classic mask inpainting is not supported. Use models such as wan2.7-image, qwen-image-3.0, or qwen-image-2.1.',
+    description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image: a data URL (image/jpeg|png|webp|bmp) or a public HTTPS image URL. For HTTPS URLs the upstream provider downloads the image itself, so the URL must be publicly reachable and unexpired (signed links often expire in 24 hours); http://, IP literals, and internal hostnames are rejected. Classic mask inpainting is not supported. Use models such as wan2.7-image, qwen-image-3.0, or qwen-image-2.1.',
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID that accepts reference images, e.g. qwen-image-3.0 or wan2.7-image.'),
       prompt: z.string().min(1).max(10_000).describe('Edit instruction (Chinese or English).'),
       image: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
-        .describe('Reference image data URL (image/jpeg|png|webp|bmp) or platform asset HTTPS URL; array for multi-ref models.'),
+        .describe('Reference image: data URL (image/jpeg|png|webp|bmp) or public HTTPS image URL (fetched by the upstream provider; must be reachable and unexpired). Array for multi-ref models.'),
       n: z.number().int().min(1).max(4).optional().describe('Number of images (default 1).'),
       size: z.string().min(3).max(32).optional().describe('Size such as 1024x1024 or 1024*1024.'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
