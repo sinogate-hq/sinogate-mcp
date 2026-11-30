@@ -57,7 +57,7 @@ const chatOptions = {
 function createServer() {
   const server = new McpServer({
     name: 'sinogate-mcp',
-    version: '0.2.6',
+    version: '0.2.7',
   })
   registerTools(server)
   return server
@@ -215,9 +215,9 @@ server.registerTool(
   'sinogate_edit_image',
   {
     title: 'Edit an image with reference image(s)',
-    description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image: a data URL (image/jpeg|png|webp|bmp) or a public HTTPS image URL. For HTTPS URLs the upstream provider downloads the image itself, so the URL must be publicly reachable and unexpired (signed links often expire in 24 hours); http://, IP literals, and internal hostnames are rejected. Classic mask inpainting is not supported. Use models such as wan2.7-image, qwen-image-3.0, or qwen-image-2.1.',
+    description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image: a data URL (image/jpeg|png|webp|bmp) or a public HTTPS image URL. For HTTPS URLs the upstream provider downloads the image itself, so the URL must be publicly reachable and unexpired (signed links often expire in 24 hours); http://, IP literals, and internal hostnames are rejected. Classic mask inpainting is not supported. Image models that accept reference images, with the maximum number of reference images per request: qwen-image-3.0 (3), qwen-image-3.0-pro (3), wan2.7-image (9), wan2.7-image-pro (9), seedream-5-0-260128 (10), dola-seedream-5-0-pro-260628 (10), dola-seedream-5-0-flash-260915 (10), dola-seedream-5-5-261028 (10). Call sinogate_list_models to confirm max_input_images for the current catalog.',
     inputSchema: {
-      model: z.string().min(1).max(256).describe('Image model ID that accepts reference images, e.g. qwen-image-3.0 or wan2.7-image.'),
+      model: z.string().min(1).max(256).describe('Image model ID that accepts reference images. Supported: qwen-image-3.0, qwen-image-3.0-pro, wan2.7-image, wan2.7-image-pro, seedream-5-0-260128, dola-seedream-5-0-pro-260628, dola-seedream-5-0-flash-260915, dola-seedream-5-5-261028.'),
       prompt: z.string().min(1).max(10_000).describe('Edit instruction (Chinese or English).'),
       image: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
         .describe('Reference image: data URL (image/jpeg|png|webp|bmp) or public HTTPS image URL (fetched by the upstream provider; must be reachable and unexpired). Array for multi-ref models.'),
