@@ -1,4 +1,4 @@
-# SinoGate / 深空渡 MCP Server
+﻿# SinoGate / 深空渡 MCP Server
 
 Use DeepSeek, Kimi (Moonshot), Qwen, GLM, MiniMax, image, and video models from **SinoGate** (overseas) or **深空渡** (China) in Claude Desktop, Claude Code, Cursor, Cline, and other MCP clients. Requests use the OpenAI-compatible API.
 
@@ -47,7 +47,7 @@ OpenAPI: [api.sinogate.ai/openapi.json](https://api.sinogate.ai/openapi.json) ·
   "mcpServers": {
     "sinogate": {
       "command": "npx",
-      "args": ["-y", "@sinogate/mcp@0.2.2"],
+      "args": ["-y", "@sinogate/mcp@0.2.3"],
       "env": {
         "SINOGATE_API_KEY": "sk-sg-your-key"
       }
@@ -65,7 +65,7 @@ Either use the 深空渡 key alias (defaults to the domestic API):
   "mcpServers": {
     "shenkongdu": {
       "command": "npx",
-      "args": ["-y", "@sinogate/mcp@0.2.2"],
+      "args": ["-y", "@sinogate/mcp@0.2.3"],
       "env": {
         "SHENKONGDU_API_KEY": "skd-your-key"
       }
@@ -81,7 +81,7 @@ Or keep `SINOGATE_API_KEY` and set the domestic Base URL explicitly:
   "mcpServers": {
     "shenkongdu": {
       "command": "npx",
-      "args": ["-y", "@sinogate/mcp@0.2.2"],
+      "args": ["-y", "@sinogate/mcp@0.2.3"],
       "env": {
         "SINOGATE_API_KEY": "skd-your-key",
         "SINOGATE_BASE_URL": "https://api.shenkongdu.com/v1"
@@ -98,13 +98,13 @@ Restart the client after saving.
 Overseas:
 
 ```sh
-claude mcp add sinogate -e SINOGATE_API_KEY=sk-sg-your-key -- npx -y @sinogate/mcp@0.2.2
+claude mcp add sinogate -e SINOGATE_API_KEY=sk-sg-your-key -- npx -y @sinogate/mcp@0.2.3
 ```
 
 深空渡:
 
 ```sh
-claude mcp add shenkongdu -e SHENKONGDU_API_KEY=skd-your-key -- npx -y @sinogate/mcp@0.2.2
+claude mcp add shenkongdu -e SHENKONGDU_API_KEY=skd-your-key -- npx -y @sinogate/mcp@0.2.3
 ```
 
 ## Configuration

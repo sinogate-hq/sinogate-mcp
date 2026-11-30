@@ -57,7 +57,7 @@ const chatOptions = {
 function createServer() {
   const server = new McpServer({
     name: 'sinogate-mcp',
-    version: '0.2.2',
+    version: '0.2.3',
   })
   registerTools(server)
   return server
@@ -257,8 +257,10 @@ server.registerTool(
       model: z.string().min(1).max(256).describe('Video model ID (modalities includes video), for example wan2.6-t2v.'),
       prompt: z.string().min(1).max(10_000).describe('Video description (Chinese or English).'),
       duration: z.number().int().min(2).max(15).optional().describe('Length in seconds (2–15, default 5).'),
-      resolution: z.enum(['720P', '1080P']).optional().describe('720P or 1080P (default 1080P).'),
-      ratio: z.enum(['16:9', '9:16', '1:1', '4:3', '3:4']).optional().describe('Aspect ratio (default 16:9).'),
+      resolution: z.enum(['480P', '720P', '1080P']).optional()
+        .describe('Optional. Omit to use the model default: 1080P if the model supports it, otherwise its highest supported resolution (e.g. 720P for seedance-2.0-mini). Models reject values they do not support and the error lists the allowed ones.'),
+      ratio: z.enum(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']).optional()
+        .describe('Aspect ratio (default 16:9). 21:9 is accepted only by models that list it.'),
       callback_url: z.string().url().max(2048).optional()
         .describe('Optional public HTTPS webhook URL for terminal status. localhost/private networks are rejected by the API.'),
       image_url: z.string().url().max(2048).optional()
@@ -295,7 +297,7 @@ server.registerTool(
   'sinogate_get_video_status',
   {
     title: 'Get video job status',
-    description: 'Poll a video job by id. Status: queued → running → succeeded | failed | expired | cancelled. On succeeded, url is a temporary upstream MP4 link. This tool does not wait or auto-retry.',
+    description: 'Poll a video job by id. Status: queued → running → succeeded | failed | expired | cancelled. On succeeded, url is a temporary upstream MP4 link. On failed, error has code, message, retryable, and detail (the upstream reason when the provider rejected a parameter, e.g. an unsupported resolution). This tool does not wait or auto-retry.',
     inputSchema: {
       id: z.string().min(1).max(128).describe('Video job id returned by sinogate_submit_video (vid_…).'),
     },
