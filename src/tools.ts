@@ -219,12 +219,12 @@ server.registerTool(
 server.registerTool(
   'sinogate_submit_video',
   {
-    title: 'Submit a video generation job',
-    description: 'Start an asynchronous text-to-video or image-to-video job and return immediately with id and status. Does NOT wait for completion and does NOT auto-retry. Poll with sinogate_get_video_status, or pass callback_url for a terminal webhook.',
+    title: 'Submit a video generation or editing job',
+    description: 'Start an asynchronous text-to-video, image-to-video, or reference-video editing job and return immediately with id and status. For video editing (e.g. changing clothes, background, or style of an existing video) on multimodal models such as Seedance 2.0 or Wan 3.0, pass the public HTTPS MP4 URL(s) in reference_videos and refer to them as "Video 1" / "视频1" in prompt. Does NOT wait for completion and does NOT auto-retry. Poll with sinogate_get_video_status, or pass callback_url for a terminal webhook.',
     inputSchema: {
-      model: z.string().min(1).max(256).describe('Video model ID (modalities includes video), for example wan2.6-t2v.'),
-      prompt: z.string().min(1).max(10_000).describe('Video description (Chinese or English).'),
-      duration: z.number().int().min(2).max(15).optional().describe('Length in seconds (2–15, default 5).'),
+      model: z.string().min(1).max(256).describe('Video model ID (modalities includes video), for example dreamina-seedance-2-0-mini-260615 or wan3.0-video.'),
+      prompt: z.string().min(1).max(10_000).describe('Video description or edit instruction (Chinese or English). When using reference_videos, refer to them as "视频1" / "Video 1".'),
+      duration: z.number().int().min(2).max(30).optional().describe('Length in seconds (default 5; check video_options.durations from sinogate_list_models for model limits).'),
       resolution: z.enum(['480P', '720P', '1080P']).optional()
         .describe('Optional. Check video_options.resolutions from sinogate_list_models for this model before setting it. Omit to use the model default: 1080P if the model supports it, otherwise its highest supported resolution. Models reject values they do not support and the error lists the allowed ones.'),
       ratio: z.enum(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']).optional()
@@ -236,14 +236,21 @@ server.registerTool(
           || (value.length <= 2048 && /^https:\/\//i.test(value) && z.string().url().safeParse(value).success),
         { message: 'image_url must be a public https URL (max 2048 chars) or a base64 data:image/ URL' },
       ).optional()
-        .describe('Optional i2v first-frame / reference image: a public HTTPS URL, or a base64 data URL (data:image/jpeg|png|webp|bmp;base64,..., at most 20 MB decoded). Required for models whose id contains -i2v.'),
+        .describe('Optional i2v first-frame / reference image: a public HTTPS URL, or a base64 data URL (data:image/jpeg|png|webp|bmp;base64,..., at most 20 MB decoded). Required for models whose id contains -i2v. Cannot be combined with reference_videos.'),
+      reference_videos: z.array(
+        z.string().min(1).max(2048).refine(
+          (value) => /^https:\/\//i.test(value) && z.string().url().safeParse(value).success,
+          { message: 'Each reference_videos item must be a public https URL (max 2048 chars)' },
+        ),
+      ).min(1).max(3).optional()
+        .describe('Optional reference video URL(s) (1–3 public HTTPS MP4 URLs, e.g. the temporary url returned by a previous sinogate_get_video_status / sinogate_download_video call) for video editing, outfit/color changes, or motion reference on multimodal video models (Seedance 2.0, Wan 3.0). Cannot be combined with image_url.'),
       extra: z.record(z.string(), z.unknown()).optional()
-        .describe('Optional provider passthrough (bailian allowlist). Unknown keys are rejected by the API.'),
+        .describe('Optional provider passthrough allowlist (e.g. reference_images, audio, seed, end_img_url). Unknown keys are rejected by the API.'),
       idempotency_key: z.string().min(1).max(128).optional()
         .describe('Optional Idempotency-Key header to prevent duplicate charges on replay. Reusing a key with different params returns 422.'),
     },
   },
-  async ({ model, prompt, duration, resolution, ratio, callback_url, image_url, extra, idempotency_key }) => {
+  async ({ model, prompt, duration, resolution, ratio, callback_url, image_url, reference_videos, extra, idempotency_key }) => {
     try {
       const job = await client.submitVideo({
         model,
@@ -253,6 +260,7 @@ server.registerTool(
         ...(ratio === undefined ? {} : { ratio }),
         ...(callback_url === undefined ? {} : { callback_url }),
         ...(image_url === undefined ? {} : { image_url }),
+        ...(reference_videos === undefined ? {} : { reference_videos }),
         ...(extra === undefined ? {} : { extra }),
       }, idempotency_key)
       return jsonResult({
