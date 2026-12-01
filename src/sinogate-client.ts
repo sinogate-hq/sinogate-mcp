@@ -282,13 +282,18 @@ function resolveCatalogPricing(
     || price.cny_per_image != null
     || Boolean(price.cny_billing_expr)
   if (siteKind === 'domestic' && hasCny) {
+    const cnyBillingExpr = price.cny_billing_expr
+      ? price.cny_billing_expr
+          .replace(/"usdPerSec"\s*:/g, '"cnyPerSec":')
+          .replace(/"usd"\s*:/g, '"cny":')
+      : undefined
     return {
       currency: 'CNY',
       ...(price.cny_input_per_1m_tokens == null ? {} : { input_per_1m_tokens: price.cny_input_per_1m_tokens }),
       ...(price.cny_output_per_1m_tokens == null ? {} : { output_per_1m_tokens: price.cny_output_per_1m_tokens }),
       ...(price.cny_cache_input_per_1m_tokens == null ? {} : { cache_input_per_1m_tokens: price.cny_cache_input_per_1m_tokens }),
       ...(price.cny_per_image == null ? {} : { per_image: price.cny_per_image }),
-      ...(price.cny_billing_expr ? { billing_expr: price.cny_billing_expr } : {}),
+      ...(cnyBillingExpr ? { billing_expr: cnyBillingExpr } : {}),
     }
   }
   return {
