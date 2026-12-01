@@ -154,7 +154,7 @@ server.registerTool(
       model: z.string().min(1).max(256).describe('Image model ID (modalities includes image), for example qwen-image-3.0.'),
       prompt: z.string().min(1).max(10_000).describe('Image description (Chinese or English).'),
       n: z.number().int().min(1).max(4).optional().describe('Number of images (default 1). Some models only allow 1.'),
-      size: z.string().min(3).max(32).optional().describe('Size such as 1024x1024 or 1024*1024.'),
+      size: z.string().min(2).max(32).optional().describe('Size such as 1024x1024, 1024*1024, or a tier such as 2K / 4K for models whose image_options.sizes declares it (e.g. Seedream).'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
     },
   },
@@ -190,7 +190,7 @@ server.registerTool(
       image: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
         .describe('Reference image: data URL (image/jpeg|png|webp|bmp) or public HTTPS image URL (fetched by the upstream provider; must be reachable and unexpired). Array for multi-ref models.'),
       n: z.number().int().min(1).max(4).optional().describe('Number of images (default 1).'),
-      size: z.string().min(3).max(32).optional().describe('Size such as 1024x1024 or 1024*1024.'),
+      size: z.string().min(2).max(32).optional().describe('Size such as 1024x1024, 1024*1024, or a tier such as 2K / 4K for models whose image_options.sizes declares it (e.g. Seedream).'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
     },
   },
