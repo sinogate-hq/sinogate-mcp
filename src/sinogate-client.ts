@@ -239,6 +239,7 @@ export type VideoSubmitRequest = {
   ratio?: string
   callback_url?: string
   image_url?: string
+  reference_videos?: string[]
   extra?: Record<string, unknown>
 }
 
