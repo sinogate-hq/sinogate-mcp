@@ -133,11 +133,16 @@ type PublicCatalogModel = {
   thinking_required?: boolean
   pricing?: {
     currency?: string
-    input_per_1m_tokens?: number
-    output_per_1m_tokens?: number
-    cache_input_per_1m_tokens?: number
-    per_image?: number
-    billing_expr?: string
+    input_per_1m_tokens?: number | null
+    output_per_1m_tokens?: number | null
+    cache_input_per_1m_tokens?: number | null
+    per_image?: number | null
+    billing_expr?: string | null
+    cny_input_per_1m_tokens?: number | null
+    cny_output_per_1m_tokens?: number | null
+    cny_cache_input_per_1m_tokens?: number | null
+    cny_per_image?: number | null
+    cny_billing_expr?: string | null
   }
   limits?: {
     rpm?: number | null
@@ -263,6 +268,37 @@ export type SinoGateClientOptions = {
   catalogBaseUrl?: string
   /** Public API base URL shown to callers (e.g. https://api.shenkongdu.com/v1) when requests go over an internal network. */
   publicApiBaseUrl?: string
+}
+
+function resolveCatalogPricing(
+  price: PublicCatalogModel['pricing'] | undefined,
+  siteKind: SiteKind,
+): ListedModel['pricing'] {
+  if (!price) return null
+  const hasCny =
+    price.cny_input_per_1m_tokens != null
+    || price.cny_output_per_1m_tokens != null
+    || price.cny_cache_input_per_1m_tokens != null
+    || price.cny_per_image != null
+    || Boolean(price.cny_billing_expr)
+  if (siteKind === 'domestic' && hasCny) {
+    return {
+      currency: 'CNY',
+      ...(price.cny_input_per_1m_tokens == null ? {} : { input_per_1m_tokens: price.cny_input_per_1m_tokens }),
+      ...(price.cny_output_per_1m_tokens == null ? {} : { output_per_1m_tokens: price.cny_output_per_1m_tokens }),
+      ...(price.cny_cache_input_per_1m_tokens == null ? {} : { cache_input_per_1m_tokens: price.cny_cache_input_per_1m_tokens }),
+      ...(price.cny_per_image == null ? {} : { per_image: price.cny_per_image }),
+      ...(price.cny_billing_expr ? { billing_expr: price.cny_billing_expr } : {}),
+    }
+  }
+  return {
+    currency: (price.currency || 'USD').toUpperCase(),
+    ...(price.input_per_1m_tokens == null ? {} : { input_per_1m_tokens: price.input_per_1m_tokens }),
+    ...(price.output_per_1m_tokens == null ? {} : { output_per_1m_tokens: price.output_per_1m_tokens }),
+    ...(price.cache_input_per_1m_tokens == null ? {} : { cache_input_per_1m_tokens: price.cache_input_per_1m_tokens }),
+    ...(price.per_image == null ? {} : { per_image: price.per_image }),
+    ...(price.billing_expr ? { billing_expr: price.billing_expr } : {}),
+  }
 }
 
 export class SinoGateClient {
@@ -420,14 +456,7 @@ export class SinoGateClient {
         modalities: catalog?.modalities || model.modalities || [],
         supports_thinking: catalog?.supports_thinking ?? model.supports_thinking ?? false,
         thinking_required: catalog?.thinking_required ?? model.thinking_required ?? false,
-        pricing: price ? {
-          currency: price.currency || 'USD',
-          ...(price.input_per_1m_tokens == null ? {} : { input_per_1m_tokens: price.input_per_1m_tokens }),
-          ...(price.output_per_1m_tokens == null ? {} : { output_per_1m_tokens: price.output_per_1m_tokens }),
-          ...(price.cache_input_per_1m_tokens == null ? {} : { cache_input_per_1m_tokens: price.cache_input_per_1m_tokens }),
-          ...(price.per_image == null ? {} : { per_image: price.per_image }),
-          ...(price.billing_expr ? { billing_expr: price.billing_expr } : {}),
-        } : null,
+        pricing: resolveCatalogPricing(price, this.siteKind),
         free: catalog?.free ?? false,
         ...capabilitiesOf(catalog),
         pricing_url: this.pricingUrl,
