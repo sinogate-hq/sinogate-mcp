@@ -256,6 +256,15 @@ export type VideoListResponse = {
   total: number
 }
 
+export type SinoGateClientOptions = {
+  /** Allow plain HTTP for internal container-to-container upstreams (e.g. http://app-api:8080). */
+  allowInternalHttp?: boolean
+  /** Override the origin used to fetch POST /admin/models (e.g. http://app-portal:8080). */
+  catalogBaseUrl?: string
+  /** Public API base URL shown to callers (e.g. https://api.shenkongdu.com/v1) when requests go over an internal network. */
+  publicApiBaseUrl?: string
+}
+
 export class SinoGateClient {
   readonly baseUrl: string
   readonly siteKind: SiteKind
@@ -263,10 +272,11 @@ export class SinoGateClient {
   readonly portalUrl: string
   readonly brandLabel: string
   private readonly apiRoot: URL
+  private readonly publicApiRoot: URL
   private readonly catalogRoot: URL
   private readonly apiKey: string
 
-  constructor(apiKey: string, configuredBaseUrl = DEFAULT_BASE_URL) {
+  constructor(apiKey: string, configuredBaseUrl = DEFAULT_BASE_URL, options?: SinoGateClientOptions) {
     this.apiKey = apiKey.trim()
     if (!this.apiKey) {
       throw new Error(
@@ -279,7 +289,8 @@ export class SinoGateClient {
       throw new Error('Base URL must not contain credentials, a query string, or a fragment.')
     }
     const isLocalHttp = parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)
-    if (parsed.protocol !== 'https:' && !isLocalHttp) {
+    const allowHttp = isLocalHttp || (options?.allowInternalHttp === true && parsed.protocol === 'http:')
+    if (parsed.protocol !== 'https:' && !allowHttp) {
       throw new Error('Base URL must use HTTPS (HTTP is allowed for localhost development).')
     }
 
@@ -291,18 +302,29 @@ export class SinoGateClient {
     }
 
     this.apiRoot = new URL(parsed.origin)
-    this.catalogRoot = new URL(parsed.origin)
-    // Production API subdomains expose only /v1; the priced catalog is on the main site.
-    const apiHost = this.catalogRoot.hostname.toLowerCase()
-    const siteHost = API_TO_SITE_HOST[apiHost]
-    if (siteHost) {
-      this.catalogRoot.hostname = siteHost
+    const publicParsed = options?.publicApiBaseUrl?.trim()
+      ? new URL(options.publicApiBaseUrl.trim())
+      : parsed
+    this.publicApiRoot = new URL(publicParsed.origin)
+
+    if (options?.catalogBaseUrl?.trim()) {
+      this.catalogRoot = new URL(new URL(options.catalogBaseUrl.trim()).origin)
+    } else {
+      this.catalogRoot = new URL(parsed.origin)
+      // Production API subdomains expose only /v1; the priced catalog is on the main site.
+      const apiHost = this.catalogRoot.hostname.toLowerCase()
+      const siteHost = API_TO_SITE_HOST[apiHost]
+      if (siteHost) {
+        this.catalogRoot.hostname = siteHost
+      }
     }
-    this.baseUrl = `${parsed.origin}/v1`
-    this.siteKind = siteKindFromHostname(apiHost)
-    this.pricingUrl = pricingUrlForHostname(apiHost)
-    this.portalUrl = portalUrlForHostname(apiHost)
-    this.brandLabel = brandLabelForHostname(apiHost)
+
+    const publicHost = this.publicApiRoot.hostname.toLowerCase()
+    this.baseUrl = `${this.publicApiRoot.origin}/v1`
+    this.siteKind = siteKindFromHostname(publicHost)
+    this.pricingUrl = pricingUrlForHostname(publicHost)
+    this.portalUrl = portalUrlForHostname(publicHost)
+    this.brandLabel = brandLabelForHostname(publicHost)
   }
 
   async chat(request: ChatRequest): Promise<ChatResponse> {
@@ -371,7 +393,7 @@ export class SinoGateClient {
   /** Absolute URL for GET /v1/videos/{id}/content (agent downloads; this server does not stream MP4). */
   videoContentUrl(id: string): string {
     const pathId = encodeURIComponent(id.trim())
-    return new URL(`/v1/videos/${pathId}/content`, this.apiRoot).toString()
+    return new URL(`/v1/videos/${pathId}/content`, this.publicApiRoot).toString()
   }
 
   async listModels(provider?: string, modality?: string): Promise<{ models: ListedModel[]; pricingAvailable: boolean }> {
