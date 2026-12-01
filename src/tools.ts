@@ -66,11 +66,27 @@ server.registerTool(
   },
 )
 
+const DEFAULT_IMAGE_MODEL = 'dola-seedream-5-5-261028'
+const DEFAULT_VIDEO_MODEL = 'dreamina-seedance-2-0-mini-260615'
+
+function configuredDefaultModel(modality: 'image' | 'video'): string {
+  if (modality === 'image') {
+    return process.env.MCP_DEFAULT_IMAGE_MODEL?.trim() || DEFAULT_IMAGE_MODEL
+  }
+  return process.env.MCP_DEFAULT_VIDEO_MODEL?.trim() || DEFAULT_VIDEO_MODEL
+}
+
+function findAvailableDefault(models: Array<{ id: string }>, preferredId: string): string | undefined {
+  const target = preferredId.trim().toLowerCase()
+  if (!target) return undefined
+  return models.find((m) => m.id.toLowerCase() === target)?.id
+}
+
 server.registerTool(
   'sinogate_list_models',
   {
     title: 'List models and prices',
-    description: 'List currently available SinoGate / 深空渡 models with their declared capabilities and public prices. Capability fields are omitted when not declared, so do not guess: max_input_images (reference-image / edit support, 0 or missing means none), image_options.sizes (image sizes), video_options.durations / resolutions / ratios (video parameters), limits (rpm, tpm, context_window, max_input_tokens, max_output_tokens), supports_thinking, thinking_required, free. Do not infer supported values from billing_expr price bands. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision).',
+    description: 'List currently available SinoGate / 深空渡 models with their declared capabilities, server-configured recommended_default model (when filtering by image/video), and public prices. Capability fields are omitted when not declared, so do not guess: max_input_images (reference-image / edit support, 0 or missing means none), image_options.sizes (image sizes), video_options.durations / resolutions / ratios (video parameters), limits (rpm, tpm, context_window, max_input_tokens, max_output_tokens), supports_thinking, thinking_required, free. Do not infer supported values from billing_expr price bands. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision).',
     inputSchema: {
       provider: z.string().min(1).max(64).optional().describe('Optional provider filter, for example qwen or deepseek.'),
       modality: z.enum(['chat', 'image', 'video', 'vision']).optional()
@@ -80,8 +96,22 @@ server.registerTool(
   async ({ provider, modality }) => {
     try {
       const result = await client.listModels(provider, modality)
+      const imageDefault = findAvailableDefault(result.models, configuredDefaultModel('image'))
+      const videoDefault = findAvailableDefault(result.models, configuredDefaultModel('video'))
+      const recommendedDefault =
+        modality === 'image' ? imageDefault
+          : modality === 'video' ? videoDefault
+            : undefined
+      const recommendedDefaults = !modality && (imageDefault || videoDefault)
+        ? {
+            ...(imageDefault ? { image: imageDefault } : {}),
+            ...(videoDefault ? { video: videoDefault } : {}),
+          }
+        : undefined
       return jsonResult({
         ...result,
+        ...(recommendedDefault ? { recommended_default: recommendedDefault } : {}),
+        ...(recommendedDefaults ? { recommended_defaults: recommendedDefaults } : {}),
         ...(result.pricingAvailable ? {} : {
           pricingNote: `The public price feed could not be loaded. Check current prices at ${client.pricingUrl}.`,
         }),
