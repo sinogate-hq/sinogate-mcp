@@ -82,11 +82,23 @@ function findAvailableDefault(models: Array<{ id: string }>, preferredId: string
   return models.find((m) => m.id.toLowerCase() === target)?.id
 }
 
+function errorHintOf(value: unknown): string | undefined {
+  const raw = typeof value === 'string' ? value : JSON.stringify(value ?? '')
+  if (!raw) return undefined
+  if (/OutputAudioSensitiveContentDetected/i.test(raw)) {
+    return 'Generated audio triggered the provider safety filter (audio-output rejection, not necessarily a prompt violation). You can ask the user whether to retry with extra: { "audio": false }.'
+  }
+  if (/invalid_input_image|reference_image_download_failed/i.test(raw)) {
+    return 'The upstream provider rejected or could not download the input image URL. Do not resubmit the unchanged URL; if local image bytes are available, ask the user before submitting a compressed data URL.'
+  }
+  return undefined
+}
+
 server.registerTool(
   'sinogate_list_models',
   {
     title: 'List models and prices',
-    description: 'List currently available SinoGate / 深空渡 models with their declared capabilities, server-configured recommended_default model (when filtering by image/video), and public prices. Capability fields are omitted when not declared, so do not guess: max_input_images (reference-image / edit support, 0 or missing means none), image_options.sizes (image sizes), video_options.durations / resolutions / ratios (video parameters), limits (rpm, tpm, context_window, max_input_tokens, max_output_tokens), supports_thinking, thinking_required, free. Do not infer supported values from billing_expr price bands. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision).',
+    description: 'List currently available SinoGate / 深空渡 models with their declared capabilities, server-configured recommended_default model (when filtering by image/video), route (domestic vs overseas for image/video latency expectations), and public prices. Capability fields are omitted when not declared, so do not guess: route, max_input_images (reference-image / edit support, 0 or missing means none), image_options.sizes (image sizes), video_options.durations / resolutions / ratios / supports_reference_video / supports_audio / default_audio, limits (rpm, tpm, context_window, max_input_tokens, max_output_tokens), supports_thinking, thinking_required, free. Do not infer supported values from billing_expr price bands. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision).',
     inputSchema: {
       provider: z.string().min(1).max(64).optional().describe('Optional provider filter, for example qwen or deepseek.'),
       modality: z.enum(['chat', 'image', 'video', 'vision']).optional()
@@ -213,14 +225,14 @@ server.registerTool(
   'sinogate_edit_image',
   {
     title: 'Edit an image with reference image(s)',
-    description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image: a data URL (image/jpeg|png|webp|bmp) or a public HTTPS image URL. For HTTPS URLs the upstream provider downloads the image itself, so the URL must be publicly reachable and unexpired (signed links often expire in 24 hours); http://, IP literals, and internal hostnames are rejected. Classic mask inpainting is not supported. Image models that accept reference images, with the maximum number of reference images per request: qwen-image-3.0 (3), qwen-image-3.0-pro (3), wan2.7-image (9), wan2.7-image-pro (9), seedream-5-0-260128 (10), dola-seedream-5-0-pro-260628 (10), dola-seedream-5-0-flash-260915 (10), dola-seedream-5-5-261028 (10). Call sinogate_list_models to confirm max_input_images for the current catalog.',
+    description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image: a data URL (image/jpeg|png|webp|bmp) or a public HTTPS image URL. For HTTPS URLs the upstream provider downloads the image itself, so the URL must be publicly reachable and unexpired (signed links often expire in 24 hours); http://, IP literals, and internal hostnames are rejected. Classic mask inpainting is not supported. Call sinogate_list_models(modality="image") and choose a model with max_input_images > 0.',
     inputSchema: {
-      model: z.string().min(1).max(256).describe('Image model ID that accepts reference images. Supported: qwen-image-3.0, qwen-image-3.0-pro, wan2.7-image, wan2.7-image-pro, seedream-5-0-260128, dola-seedream-5-0-pro-260628, dola-seedream-5-0-flash-260915, dola-seedream-5-5-261028.'),
+      model: z.string().min(1).max(256).describe('Image model ID with max_input_images > 0 from sinogate_list_models(modality="image").'),
       prompt: z.string().min(1).max(10_000).describe('Edit instruction (Chinese or English).'),
       image: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
         .describe('Reference image: data URL (image/jpeg|png|webp|bmp) or public HTTPS image URL (fetched by the upstream provider; must be reachable and unexpired). Array for multi-ref models.'),
       n: z.number().int().min(1).max(4).optional().describe('Number of images (default 1).'),
-      size: z.string().min(2).max(32).optional().describe('Size such as 1024x1024, 1024*1024, or a tier such as 2K / 4K for models whose image_options.sizes declares it (e.g. Seedream).'),
+      size: z.string().min(2).max(32).optional().describe('Exact size value declared in image_options.sizes from sinogate_list_models.'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
     },
   },
@@ -241,7 +253,9 @@ server.registerTool(
         note: 'Temporary URLs typically expire in ~24 hours. Download promptly.',
       })
     } catch (error) {
-      return errorResult(messageOf(error))
+      const msg = messageOf(error)
+      const hint = errorHintOf(msg)
+      return errorResult(hint ? `${msg}\nHint: ${hint}` : msg)
     }
   },
 )
@@ -315,7 +329,8 @@ server.registerTool(
   async ({ id }) => {
     try {
       const job = await client.getVideo(id)
-      return jsonResult(job)
+      const hint = job.error ? errorHintOf(job.error) : undefined
+      return jsonResult(hint ? { ...job, hint } : job)
     } catch (error) {
       return errorResult(messageOf(error))
     }

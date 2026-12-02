@@ -31,13 +31,56 @@ export function portalUrlForHostname(hostname: string): string {
   return `https://${hostname.replace(/^api\./, '')}`
 }
 
+function overseasModelPrefixes(): string[] {
+  const raw = process.env.MCP_OVERSEAS_MODEL_PREFIXES?.trim()
+  if (raw) {
+    return raw.split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)
+  }
+  return ['dola-', 'dreamina-']
+}
+
+function inferModelRoute(modelId: string, modalities: string[]): 'domestic' | 'overseas' | undefined {
+  const isMedia = modalities.some((m) => {
+    const lower = m.toLowerCase()
+    return lower === 'image' || lower === 'video'
+  })
+  if (!isMedia) return undefined
+  const lowerId = modelId.toLowerCase()
+  return overseasModelPrefixes().some((prefix) => lowerId.startsWith(prefix)) ? 'overseas' : 'domestic'
+}
+
+function inferVideoCapabilities(modelId: string): {
+  supports_reference_video?: boolean
+  supports_audio?: boolean
+  default_audio?: boolean
+} {
+  const lower = modelId.toLowerCase()
+  if (lower.startsWith('wan3.') || lower.includes('seedance-2-')) {
+    return {
+      supports_reference_video: true,
+      supports_audio: true,
+      default_audio: true,
+    }
+  }
+  if (lower.startsWith('wan2.6-')) {
+    return {
+      supports_reference_video: false,
+      supports_audio: true,
+      default_audio: false,
+    }
+  }
+  return {}
+}
+
 /**
  * 把平台声明的模型能力透传给调用方。空数组 / 空值视为未声明，不伪造默认值。
- * 覆盖：参考图上限、图片尺寸、视频时长/分辨率/比例、上下文与速率上限。
+ * 覆盖：参考图上限、图片尺寸、视频时长/分辨率/比例/参考视频/音频、上下文与速率上限。
  */
-function capabilitiesOf(catalog: PublicCatalogModel | undefined): Partial<ListedModel> {
-  if (!catalog) return {}
+function capabilitiesOf(catalog: PublicCatalogModel | undefined, modelId: string, modalities: string[]): Partial<ListedModel> {
   const out: Partial<ListedModel> = {}
+  const route = inferModelRoute(modelId, modalities)
+  if (route) out.route = route
+  if (!catalog) return out
   const maxImages = catalog.max_input_images
   if (typeof maxImages === 'number' && maxImages > 0) {
     out.max_input_images = maxImages
@@ -48,11 +91,14 @@ function capabilitiesOf(catalog: PublicCatalogModel | undefined): Partial<Listed
   const durations = nonEmpty(params?.video_durations)
   const resolutions = nonEmpty(params?.video_resolutions)
   const ratios = nonEmpty(params?.video_ratios)
-  if (durations || resolutions || ratios) {
+  const isVideo = modalities.some((m) => m.toLowerCase() === 'video')
+  const videoFlags = isVideo ? inferVideoCapabilities(modelId) : {}
+  if (durations || resolutions || ratios || Object.keys(videoFlags).length > 0) {
     out.video_options = {
       ...(durations ? { durations } : {}),
       ...(resolutions ? { resolutions } : {}),
       ...(ratios ? { ratios } : {}),
+      ...videoFlags,
     }
   }
   const limits = catalog.limits ?? {}
@@ -185,17 +231,22 @@ export type ListedModel = {
   } | null
   /** 平台声明的能力；字段缺失表示未声明，以接口报错为准，不要猜。 */
   free: boolean
+  /** 媒体模型所在节点线路：domestic（国内节点，生成与下载较快）或 overseas（海外节点，中国大陆下载可能较慢）。 */
+  route?: 'domestic' | 'overseas'
   /** 参考图/编辑能力：可接受的最大参考图张数；0 或缺失表示不支持参考图。 */
   max_input_images?: number
   /** 已声明的图片尺寸（如 1024x1024）。 */
   image_options?: {
     sizes?: string[]
   }
-  /** 已声明的视频参数（时长 / 分辨率 / 比例）。 */
+  /** 已声明的视频参数（时长 / 分辨率 / 比例 / 参考视频 / 音频）。 */
   video_options?: {
     durations?: number[]
     resolutions?: string[]
     ratios?: string[]
+    supports_reference_video?: boolean
+    supports_audio?: boolean
+    default_audio?: boolean
   }
   /** 已声明的上下文与速率上限，只包含平台给出的非空值。 */
   limits?: {
@@ -454,17 +505,18 @@ export class SinoGateClient {
     const listed = (modelsResponse.data ?? []).map((model): ListedModel => {
       const catalog = catalogById.get(model.id)
       const price = catalog?.pricing
+      const modalities = catalog?.modalities || model.modalities || []
       return {
         id: model.id,
         display_name: catalog?.display_name || model.display_name || model.id,
         provider: catalog?.brand || null,
         description: catalog?.description_en || catalog?.description || model.description || '',
-        modalities: catalog?.modalities || model.modalities || [],
+        modalities,
         supports_thinking: catalog?.supports_thinking ?? model.supports_thinking ?? false,
         thinking_required: catalog?.thinking_required ?? model.thinking_required ?? false,
         pricing: resolveCatalogPricing(price, this.siteKind),
         free: catalog?.free ?? false,
-        ...capabilitiesOf(catalog),
+        ...capabilitiesOf(catalog, model.id, modalities),
         pricing_url: this.pricingUrl,
       }
     })
