@@ -2,6 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import {
   messageOf,
+  SinoGateApiError,
   type ChatMessage,
   type ChatRequest,
   type SinoGateClient,
@@ -61,7 +62,7 @@ server.registerTool(
       const response = await client.chat(request)
       return jsonResult({ model: response.model || model, response })
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -82,9 +83,45 @@ function findAvailableDefault(models: Array<{ id: string }>, preferredId: string
   return models.find((m) => m.id.toLowerCase() === target)?.id
 }
 
-function errorHintOf(value: unknown): string | undefined {
-  const raw = typeof value === 'string' ? value : JSON.stringify(value ?? '')
+function formatAmount(amount: number, currency: string | undefined, siteKind: SinoGateClient['siteKind']): string {
+  const ccy = (currency || (siteKind === 'domestic' ? 'CNY' : 'USD')).toUpperCase()
+  const symbol = ccy === 'CNY' ? '¥' : '$'
+  const fixed = amount < 0.01 && amount > 0 ? amount.toFixed(6).replace(/0+$/, '') : amount.toFixed(4).replace(/\.?0+$/, '')
+  return `${symbol}${fixed} ${ccy}`
+}
+
+function errorHintOf(value: unknown, client?: SinoGateClient): string | undefined {
+  const portalUrl = client?.portalUrl ?? 'https://sinogate.ai'
+  const creditsUrl = `${portalUrl}/app/credits`
+  const keysUrl = `${portalUrl}/app/keys`
+  if (value instanceof SinoGateApiError) {
+    if (value.code === 'key_budget_exceeded') {
+      return `The spend limit for this API key / OAuth credential has been reached. Ask the user to raise or remove its budget cap in the web console at ${keysUrl} and retry.`
+    }
+    if (value.code === 'insufficient_quota' || value.type === 'insufficient_quota') {
+      const details: string[] = []
+      if (value.estimatedCost !== undefined) {
+        details.push(`estimated cost: ${formatAmount(value.estimatedCost, value.currency, client?.siteKind ?? 'overseas')}`)
+      }
+      if (value.availableBalance !== undefined) {
+        details.push(`current available balance: ${formatAmount(value.availableBalance, value.currency, client?.siteKind ?? 'overseas')}`)
+      }
+      const detailText = details.length > 0 ? ` (${details.join(', ')})` : ''
+      return `Account balance is insufficient${detailText}. Tell the user the exact estimated cost and current available balance, and direct them to top up at ${creditsUrl} before retrying.`
+    }
+  }
+  const raw = typeof value === 'string'
+    ? value
+    : value instanceof Error
+      ? value.message
+      : JSON.stringify(value ?? '')
   if (!raw) return undefined
+  if (/key_budget_exceeded/i.test(raw)) {
+    return `The spend limit for this API key / OAuth credential has been reached. Ask the user to raise or remove its budget cap at ${keysUrl} and retry.`
+  }
+  if (/insufficient_quota|insufficient_balance|insufficient balance|余额不足/i.test(raw)) {
+    return `Account balance is insufficient. Tell the user the estimated cost and current available balance from the error above, and direct them to top up at ${creditsUrl} before retrying.`
+  }
   if (/OutputAudioSensitiveContentDetected/i.test(raw)) {
     return 'Generated audio triggered the provider safety filter (audio-output rejection, not necessarily a prompt violation). You can ask the user whether to retry with extra: { "audio": false }.'
   }
@@ -92,6 +129,12 @@ function errorHintOf(value: unknown): string | undefined {
     return 'The upstream provider rejected or could not download the input image URL. Do not resubmit the unchanged URL; if local image bytes are available, ask the user before submitting a compressed data URL.'
   }
   return undefined
+}
+
+function formatToolError(error: unknown, client: SinoGateClient): string {
+  const msg = messageOf(error)
+  const hint = errorHintOf(error, client) ?? errorHintOf(msg, client)
+  return hint ? `${msg}\nHint: ${hint}` : msg
 }
 
 server.registerTool(
@@ -129,7 +172,7 @@ server.registerTool(
         }),
       })
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -173,7 +216,7 @@ server.registerTool(
       } catch (error) {
         return {
           model,
-          error: messageOf(error),
+          error: formatToolError(error, client),
           latency_ms: Math.round(performance.now() - startedAt),
         }
       }
@@ -216,7 +259,7 @@ server.registerTool(
         note: 'Temporary URLs typically expire in ~24 hours. Download promptly.',
       })
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -253,9 +296,7 @@ server.registerTool(
         note: 'Temporary URLs typically expire in ~24 hours. Download promptly.',
       })
     } catch (error) {
-      const msg = messageOf(error)
-      const hint = errorHintOf(msg)
-      return errorResult(hint ? `${msg}\nHint: ${hint}` : msg)
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -312,7 +353,7 @@ server.registerTool(
         next_step: 'Call sinogate_get_video_status with this id until succeeded/failed/expired/cancelled. Do not auto-resubmit on timeout.',
       })
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -329,10 +370,10 @@ server.registerTool(
   async ({ id }) => {
     try {
       const job = await client.getVideo(id)
-      const hint = job.error ? errorHintOf(job.error) : undefined
+      const hint = job.error ? errorHintOf(job.error, client) : undefined
       return jsonResult(hint ? { ...job, hint } : job)
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -358,7 +399,7 @@ server.registerTool(
       })
       return jsonResult(result)
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -377,7 +418,7 @@ server.registerTool(
       const job = await client.cancelVideo(id)
       return jsonResult(job)
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
@@ -413,7 +454,7 @@ server.registerTool(
         note: 'Prefer url for direct download, or content_url with the same Bearer API key. The platform does not store the file.',
       })
     } catch (error) {
-      return errorResult(messageOf(error))
+      return errorResult(formatToolError(error, client))
     }
   },
 )
