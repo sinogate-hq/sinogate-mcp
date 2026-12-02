@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 
+import { createHash } from 'node:crypto'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/server'
@@ -22,6 +23,71 @@ const clientOptions: SinoGateClientOptions = {
   allowInternalHttp: ALLOW_INTERNAL_HTTP,
   ...(CATALOG_BASE_URL ? { catalogBaseUrl: CATALOG_BASE_URL } : {}),
   ...(PUBLIC_BASE_URL ? { publicApiBaseUrl: PUBLIC_BASE_URL } : {}),
+}
+
+const OAUTH_TOKEN_PREFIX = 'sgoa_'
+const OAUTH_VERIFY_CACHE_TTL_MS = 30_000
+const oauthVerifyCache = new Map<string, number>()
+
+function publicPortalOrigin(req: IncomingMessage): string {
+  if (PUBLIC_BASE_URL) {
+    try {
+      const u = new URL(PUBLIC_BASE_URL)
+      const host = u.hostname.toLowerCase()
+      if (host === 'api.shenkongdu.com') return 'https://shenkongdu.com'
+      if (host === 'api.sinogate.ai') return 'https://sinogate.ai'
+      return u.origin
+    } catch {
+      // fall through
+    }
+  }
+  const proto = typeof req.headers['x-forwarded-proto'] === 'string'
+    ? req.headers['x-forwarded-proto'].split(',')[0]?.trim() || 'https'
+    : 'https'
+  const host = req.headers.host || 'shenkongdu.com'
+  return `${proto}://${host}`
+}
+
+function wwwAuthenticateHeader(req: IncomingMessage, error?: string): string {
+  const resourceMetadata = `${publicPortalOrigin(req)}/.well-known/oauth-protected-resource`
+  if (error) {
+    return `Bearer realm="sinogate-mcp", error="${error}", resource_metadata="${resourceMetadata}"`
+  }
+  return `Bearer realm="sinogate-mcp", resource_metadata="${resourceMetadata}"`
+}
+
+async function verifyOAuthAccessToken(token: string): Promise<boolean> {
+  const hash = createHash('sha256').update(token).digest('hex')
+  const cachedUntil = oauthVerifyCache.get(hash)
+  if (cachedUntil !== undefined && cachedUntil > Date.now()) {
+    return true
+  }
+  const base = CATALOG_BASE_URL || UPSTREAM_BASE_URL
+  let verifyUrl: string
+  try {
+    verifyUrl = new URL('/oauth/verify', new URL(base).origin).toString()
+  } catch {
+    return true
+  }
+  try {
+    const res = await fetch(verifyUrl, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5_000),
+    })
+    if (res.ok) {
+      if (oauthVerifyCache.size > 1000) {
+        oauthVerifyCache.clear()
+      }
+      oauthVerifyCache.set(hash, Date.now() + OAUTH_VERIFY_CACHE_TTL_MS)
+      return true
+    }
+    oauthVerifyCache.delete(hash)
+    return false
+  } catch {
+    // Transient network error: do not falsely invalidate during brief portal reload
+    return true
+  }
 }
 
 function extractApiKey(req: IncomingMessage): string {
@@ -142,13 +208,33 @@ async function handleMcp(req: IncomingMessage, res: ServerResponse): Promise<voi
         jsonrpc: '2.0',
         error: {
           code: -32001,
-          message: 'Missing API key. Pass Authorization: Bearer <your_api_key>.',
+          message: 'Missing credentials. Authenticate via OAuth 2.1 or pass Authorization: Bearer <your_api_key>.',
         },
         id: null,
       },
-      { 'WWW-Authenticate': 'Bearer realm="sinogate-mcp"' },
+      { 'WWW-Authenticate': wwwAuthenticateHeader(req) },
     )
     return
+  }
+
+  if (apiKey.startsWith(OAUTH_TOKEN_PREFIX)) {
+    const valid = await verifyOAuthAccessToken(apiKey)
+    if (!valid) {
+      sendJson(
+        res,
+        401,
+        {
+          jsonrpc: '2.0',
+          error: {
+            code: -32001,
+            message: 'OAuth access token is invalid or expired.',
+          },
+          id: null,
+        },
+        { 'WWW-Authenticate': wwwAuthenticateHeader(req, 'invalid_token') },
+      )
+      return
+    }
   }
 
   let webReq: Request
