@@ -618,26 +618,66 @@ export class SinoGateApiError extends Error {
   readonly code: string | undefined
   readonly type: string | undefined
   readonly retryable: boolean | undefined
+  readonly estimatedCost: number | undefined
+  readonly availableBalance: number | undefined
+  readonly currency: string | undefined
 
-  constructor(message: string, fields: { status: number; code?: string; type?: string; retryable?: boolean }) {
+  constructor(
+    message: string,
+    fields: {
+      status: number
+      code?: string
+      type?: string
+      retryable?: boolean
+      estimatedCost?: number
+      availableBalance?: number
+      currency?: string
+    },
+  ) {
     super(message)
     this.name = 'SinoGateApiError'
     this.status = fields.status
     this.code = fields.code
     this.type = fields.type
     this.retryable = fields.retryable
+    this.estimatedCost = fields.estimatedCost
+    this.availableBalance = fields.availableBalance
+    this.currency = fields.currency
   }
 }
 
-function getApiErrorFields(body: unknown): { code?: string; type?: string; retryable?: boolean } {
+function getApiErrorFields(body: unknown): {
+  code?: string
+  type?: string
+  retryable?: boolean
+  estimatedCost?: number
+  availableBalance?: number
+  currency?: string
+} {
   if (!body || typeof body !== 'object') return {}
   const error = (body as Record<string, unknown>).error
   if (!error || typeof error !== 'object') return {}
   const record = error as Record<string, unknown>
-  const out: { code?: string; type?: string; retryable?: boolean } = {}
+  const out: {
+    code?: string
+    type?: string
+    retryable?: boolean
+    estimatedCost?: number
+    availableBalance?: number
+    currency?: string
+  } = {}
   if (typeof record.code === 'string' && record.code) out.code = record.code.slice(0, 100)
   if (typeof record.type === 'string' && record.type) out.type = record.type.slice(0, 100)
   if (typeof record.retryable === 'boolean') out.retryable = record.retryable
+  if (typeof record.estimated_cost === 'number' && Number.isFinite(record.estimated_cost)) {
+    out.estimatedCost = record.estimated_cost
+  }
+  if (typeof record.available_balance === 'number' && Number.isFinite(record.available_balance)) {
+    out.availableBalance = record.available_balance
+  }
+  if (typeof record.currency === 'string' && record.currency) {
+    out.currency = record.currency.trim().toUpperCase().slice(0, 16)
+  }
   return out
 }
 
