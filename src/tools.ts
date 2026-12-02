@@ -38,6 +38,12 @@ server.registerTool(
   {
     title: 'Chat with a model',
     description: 'Send a prompt or conversation to a SinoGate / 深空渡 model such as DeepSeek, Kimi, Qwen, GLM, or MiniMax. Uses the configured API key and returns the answer and token usage.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       model: z.string().min(1).max(256).describe('Model ID from sinogate_list_models, for example qwen3.7-plus.'),
       prompt: z.string().min(1).max(100_000).optional().describe('A single user prompt. Use this or messages.'),
@@ -142,6 +148,12 @@ server.registerTool(
   {
     title: 'List models and prices',
     description: 'List currently available SinoGate / 深空渡 models with their declared capabilities, server-configured recommended_default model (when filtering by image/video), route (domestic vs overseas for image/video latency expectations), and public prices. Capability fields are omitted when not declared, so do not guess: route, max_input_images (reference-image / edit support, 0 or missing means none), image_options.sizes (image sizes), video_options.durations / resolutions / ratios / supports_reference_video / supports_audio / default_audio, limits (rpm, tpm, context_window, max_input_tokens, max_output_tokens), supports_thinking, thinking_required, free. Do not infer supported values from billing_expr price bands. Optionally filter by provider (deepseek, kimi, qwen, glm, minimax) and/or modality (chat, image, video, vision).',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       provider: z.string().min(1).max(64).optional().describe('Optional provider filter, for example qwen or deepseek.'),
       modality: z.enum(['chat', 'image', 'video', 'vision']).optional()
@@ -182,6 +194,12 @@ server.registerTool(
   {
     title: 'Compare models',
     description: 'Run the same prompt against 2 to 4 model IDs in parallel. Returns each answer, latency, and token usage; calls are billed to the configured account.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       prompt: z.string().min(1).max(100_000).describe('Prompt to send unchanged to each model.'),
       models: z.array(z.string().min(1).max(256)).min(2).max(4).describe('Two to four model IDs.'),
@@ -235,6 +253,12 @@ server.registerTool(
   {
     title: 'Generate an image',
     description: 'Synchronous text-to-image via SinoGate / 深空渡 (OpenAI-compatible). Returns temporary image URL(s) or base64. Images are not stored — download promptly (~24h). Does not poll or retry on failure.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID (modalities includes image), for example qwen-image-3.0.'),
       prompt: z.string().min(1).max(10_000).describe('Image description (Chinese or English).'),
@@ -269,6 +293,12 @@ server.registerTool(
   {
     title: 'Edit an image with reference image(s)',
     description: 'Synchronous image-to-image / reference-image edit via POST /v1/images/edits. Requires at least one reference image: a data URL (image/jpeg|png|webp|bmp) or a public HTTPS image URL. For HTTPS URLs the upstream provider downloads the image itself, so the URL must be publicly reachable and unexpired (signed links often expire in 24 hours); http://, IP literals, and internal hostnames are rejected. Classic mask inpainting is not supported. Call sinogate_list_models(modality="image") and choose a model with max_input_images > 0.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID with max_input_images > 0 from sinogate_list_models(modality="image").'),
       prompt: z.string().min(1).max(10_000).describe('Edit instruction (Chinese or English).'),
@@ -306,6 +336,12 @@ server.registerTool(
   {
     title: 'Submit a video generation or editing job',
     description: 'Start an asynchronous text-to-video, image-to-video, or reference-video editing job and return immediately with id and status. For video editing (e.g. changing clothes, background, or style of an existing video) on multimodal models such as Seedance 2.0 or Wan 3.0, pass the public HTTPS MP4 URL(s) in reference_videos and refer to them as "Video 1" / "视频1" in prompt. Does NOT wait for completion and does NOT auto-retry. Poll with sinogate_get_video_status, or pass callback_url for a terminal webhook.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     inputSchema: {
       model: z.string().min(1).max(256).describe('Video model ID (modalities includes video), for example dreamina-seedance-2-0-mini-260615 or wan3.0-video.'),
       prompt: z.string().min(1).max(10_000).describe('Video description or edit instruction (Chinese or English). When using reference_videos, refer to them as "视频1" / "Video 1".'),
@@ -363,6 +399,12 @@ server.registerTool(
   {
     title: 'Get video job status',
     description: 'Poll a video job by id. Status: queued → running → succeeded | failed | expired | cancelled. On succeeded, url is a temporary upstream MP4 link. On failed, error has code, message, retryable, and detail (the upstream reason when the provider rejected a parameter, e.g. an unsupported resolution). This tool does not wait or auto-retry.',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       id: z.string().min(1).max(128).describe('Video job id returned by sinogate_submit_video (vid_…).'),
     },
@@ -383,6 +425,12 @@ server.registerTool(
   {
     title: 'List recent video jobs',
     description: 'List this organization’s video jobs from the last 24 hours, paged and optionally filtered by status.',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       status: z.enum(['queued', 'running', 'succeeded', 'failed', 'expired', 'cancelled']).optional()
         .describe('Optional status filter.'),
@@ -409,6 +457,12 @@ server.registerTool(
   {
     title: 'Cancel a queued video job',
     description: 'Cancel an upstream queued (pending) video job and release its credit hold. Returns an error (409) if generation has already started or finished.',
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       id: z.string().min(1).max(128).describe('Video job id returned by sinogate_submit_video (vid_…).'),
     },
@@ -428,6 +482,12 @@ server.registerTool(
   {
     title: 'Get video download URLs',
     description: 'When the job has succeeded, return the temporary upstream MP4 url and the content proxy URL. Does not stream binary into the agent context (files are large). If not ready, returns current status without waiting.',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     inputSchema: {
       id: z.string().min(1).max(128).describe('Video job id (vid_…).'),
     },
