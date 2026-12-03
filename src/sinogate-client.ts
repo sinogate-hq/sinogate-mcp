@@ -259,7 +259,15 @@ export type ListedModel = {
   pricing_url: string
 }
 
-export type ImageGenerationRequest = {
+export type ImageExtensionFields = {
+  sequential_image_generation?: 'auto' | 'disabled'
+  sequential_image_generation_options?: { max_images?: number | undefined }
+  text_recognition?: boolean
+  background?: 'auto' | 'opaque' | 'transparent'
+  output_format?: 'png' | 'jpeg' | 'webp'
+}
+
+export type ImageGenerationRequest = ImageExtensionFields & {
   model: string
   prompt: string
   n?: number
@@ -267,13 +275,15 @@ export type ImageGenerationRequest = {
   response_format?: 'url' | 'b64_json'
 }
 
-export type ImageEditRequest = {
+export type ImageEditRequest = ImageExtensionFields & {
   model: string
-  prompt: string
+  prompt?: string
   image: string | string[]
   n?: number
   size?: string
   response_format?: 'url' | 'b64_json'
+  layer_decomposition?: boolean
+  layer_decomposition_options?: { max_images?: number | undefined; text_recognition?: boolean | undefined }
 }
 
 export type ImageGenerationResponse = {

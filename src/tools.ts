@@ -262,12 +262,30 @@ server.registerTool(
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID (modalities includes image), for example qwen-image-3.0.'),
       prompt: z.string().min(1).max(10_000).describe('Image description (Chinese or English).'),
-      n: z.number().int().min(1).max(4).optional().describe('Number of images (default 1). Some models only allow 1.'),
+      n: z.number().int().min(1).max(15).optional().describe('Number of images (default 1; 1-4 for normal generation, up to 15 when sequential_image_generation="auto" on Seedream 5.0 Lite / 4.5 / 4.0).'),
       size: z.string().min(2).max(32).optional().describe('Size such as 1024x1024, 1024*1024, or a tier such as 2K / 4K for models whose image_options.sizes declares it (e.g. Seedream).'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
+      sequential_image_generation: z.enum(['auto', 'disabled']).optional().describe('Optional Seedream 5.0 Lite / 4.5 / 4.0 coherent image sequence mode ("auto" generates 2-15 consistent images; unsupported on Seedream 5.5 / 5.0 Pro / 5.0 Flash).'),
+      sequential_image_generation_options: z.object({
+        max_images: z.number().int().min(2).max(15).optional().describe('Maximum number of sequential images to generate (2-15).'),
+      }).optional().describe('Optional options for sequential_image_generation="auto".'),
+      text_recognition: z.boolean().optional().describe('Optional Seedream 5.5 rich-text OCR enhancement.'),
+      background: z.enum(['auto', 'opaque', 'transparent']).optional().describe('Optional Seedream 5.5 / 5.0 Pro / 5.0 Flash background mode.'),
+      output_format: z.enum(['png', 'jpeg', 'webp']).optional().describe('Optional Seedream 5.x output image format.'),
     },
   },
-  async ({ model, prompt, n, size, response_format }) => {
+  async ({
+    model,
+    prompt,
+    n,
+    size,
+    response_format,
+    sequential_image_generation,
+    sequential_image_generation_options,
+    text_recognition,
+    background,
+    output_format,
+  }) => {
     try {
       const response = await client.generateImage({
         model,
@@ -275,6 +293,11 @@ server.registerTool(
         ...(n === undefined ? {} : { n }),
         ...(size === undefined ? {} : { size }),
         ...(response_format === undefined ? {} : { response_format }),
+        ...(sequential_image_generation === undefined ? {} : { sequential_image_generation }),
+        ...(sequential_image_generation_options === undefined ? {} : { sequential_image_generation_options }),
+        ...(text_recognition === undefined ? {} : { text_recognition }),
+        ...(background === undefined ? {} : { background }),
+        ...(output_format === undefined ? {} : { output_format }),
       })
       return jsonResult({
         model,
@@ -301,23 +324,56 @@ server.registerTool(
     },
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID with max_input_images > 0 from sinogate_list_models(modality="image").'),
-      prompt: z.string().min(1).max(10_000).describe('Edit instruction (Chinese or English).'),
+      prompt: z.string().max(10_000).optional().describe('Edit instruction (Chinese or English). Optional only when layer_decomposition=true.'),
       image: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
         .describe('Reference image: data URL (image/jpeg|png|webp|bmp) or public HTTPS image URL (fetched by the upstream provider; must be reachable and unexpired). Array for multi-ref models.'),
-      n: z.number().int().min(1).max(4).optional().describe('Number of images (default 1).'),
-      size: z.string().min(2).max(32).optional().describe('Exact size value declared in image_options.sizes from sinogate_list_models.'),
+      n: z.number().int().min(1).max(15).optional().describe('Number of images (default 1; 1-4 normally, up to 15 when sequential_image_generation="auto").'),
+      size: z.string().min(2).max(32).optional().describe('Exact size value declared in image_options.sizes from sinogate_list_models, or "auto" for layer_decomposition.'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
+      sequential_image_generation: z.enum(['auto', 'disabled']).optional().describe('Optional Seedream 5.0 Lite / 4.5 / 4.0 coherent image sequence mode ("auto" generates 2-15 consistent images).'),
+      sequential_image_generation_options: z.object({
+        max_images: z.number().int().min(2).max(15).optional().describe('Maximum number of sequential images to generate (2-15).'),
+      }).optional().describe('Optional options for sequential_image_generation="auto".'),
+      layer_decomposition: z.boolean().optional().describe('Optional Seedream 5.5 / 5.0 Pro / 5.0 Flash layer decomposition (splits 1 input image into base background + transparent PNG layers).'),
+      layer_decomposition_options: z.object({
+        max_images: z.number().int().min(1).max(100).optional().describe('Maximum layer count (up to 99 on Seedream 5.5, 16 on 5.0 Pro/Flash).'),
+        text_recognition: z.boolean().optional().describe('Optional rich-text OCR metadata extraction on layers.'),
+      }).optional().describe('Optional options for layer_decomposition=true.'),
+      text_recognition: z.boolean().optional().describe('Optional Seedream 5.5 rich-text OCR enhancement.'),
+      background: z.enum(['auto', 'opaque', 'transparent']).optional().describe('Optional Seedream 5.5 / 5.0 Pro / 5.0 Flash background mode.'),
+      output_format: z.enum(['png', 'jpeg', 'webp']).optional().describe('Optional Seedream 5.x output image format.'),
     },
   },
-  async ({ model, prompt, image, n, size, response_format }) => {
+  async ({
+    model,
+    prompt,
+    image,
+    n,
+    size,
+    response_format,
+    sequential_image_generation,
+    sequential_image_generation_options,
+    layer_decomposition,
+    layer_decomposition_options,
+    text_recognition,
+    background,
+    output_format,
+  }) => {
     try {
       const response = await client.editImage({
         model,
-        prompt,
+        ...(prompt === undefined ? {} : { prompt }),
         image,
         ...(n === undefined ? {} : { n }),
         ...(size === undefined ? {} : { size }),
         ...(response_format === undefined ? {} : { response_format }),
+        ...(sequential_image_generation === undefined ? {} : { sequential_image_generation }),
+        ...(sequential_image_generation_options === undefined ? {} : { sequential_image_generation_options }),
+        ...(layer_decomposition === undefined ? {} : { layer_decomposition }),
+        ...(layer_decomposition_options === undefined ? {} : { layer_decomposition_options }),
+        ...(text_recognition === undefined ? {} : { text_recognition }),
+        ...(background === undefined ? {} : { background }),
+        ...(output_format === undefined ? {} : { output_format }),
       })
       return jsonResult({
         model,
