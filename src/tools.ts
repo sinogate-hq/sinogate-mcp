@@ -24,7 +24,7 @@ import {
 } from './video-widget.js'
 import { signOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.16'
+export const MCP_VERSION = '0.2.17'
 
 const IMAGE_RESULT_NOTE =
   'Temporary URLs typically expire in ~24 hours. When presenting a clickable link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [View / Download Image](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed image URL. Keep using url for direct downloads or sinogate_edit_image.'
@@ -379,7 +379,7 @@ server.registerTool(
         prompt,
         ...(n === undefined ? {} : { n }),
         ...(size === undefined ? {} : { size }),
-        ...(response_format === undefined ? {} : { response_format }),
+        response_format: 'url',
         ...(sequential_image_generation === undefined ? {} : { sequential_image_generation }),
         ...(sequential_image_generation_options === undefined ? {} : { sequential_image_generation_options }),
         ...(text_recognition === undefined ? {} : { text_recognition }),
@@ -458,7 +458,7 @@ server.registerTool(
         image,
         ...(n === undefined ? {} : { n }),
         ...(size === undefined ? {} : { size }),
-        ...(response_format === undefined ? {} : { response_format }),
+        response_format: 'url',
         ...(sequential_image_generation === undefined ? {} : { sequential_image_generation }),
         ...(sequential_image_generation_options === undefined ? {} : { sequential_image_generation_options }),
         ...(layer_decomposition === undefined ? {} : { layer_decomposition }),
