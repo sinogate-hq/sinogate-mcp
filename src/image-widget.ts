@@ -95,17 +95,18 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
   * { box-sizing: border-box; }
   body {
     margin: 0;
-    padding: 12px;
+    padding: 10px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     background: var(--bg);
     color: var(--text);
+    overflow-x: hidden;
   }
   .header {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     flex-wrap: wrap;
   }
   .meta {
@@ -144,12 +145,13 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 180px;
+    min-height: 160px;
   }
   .img-wrap img {
     display: block;
     width: 100%;
-    max-height: 540px;
+    height: auto;
+    max-height: 400px;
     object-fit: contain;
     cursor: pointer;
   }
@@ -158,7 +160,7 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border-top: 1px solid var(--border);
     flex-wrap: wrap;
   }
@@ -215,6 +217,15 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
     if (theme === 'dark' || theme === 'light') {
       document.documentElement.setAttribute('data-theme', theme);
     }
+  }
+
+  function notifyHeight() {
+    try {
+      var h = Math.ceil(document.documentElement.scrollHeight);
+      if (window.openai && typeof window.openai.notifyIntrinsicHeight === 'function' && h > 0) {
+        window.openai.notifyIntrinsicHeight(h);
+      }
+    } catch (_) {}
   }
 
   function openUrl(url) {
@@ -313,6 +324,7 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
       img.src = src;
       img.alt = (p.model || 'Generated image') + ' #' + (idx + 1);
       img.loading = 'eager';
+      img.addEventListener('load', notifyHeight);
       if (item.url) {
         img.addEventListener('click', function () { openUrl(item.url); });
       }
@@ -353,6 +365,7 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
     });
 
     root.appendChild(grid);
+    requestAnimationFrame(notifyHeight);
   }
 
   function checkGlobals() {
