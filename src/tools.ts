@@ -8,7 +8,10 @@ import {
   type SinoGateClient,
 } from './sinogate-client.js'
 
-export const MCP_VERSION = '0.2.10'
+export const MCP_VERSION = '0.2.11'
+
+const IMAGE_RESULT_NOTE =
+  'Temporary URLs typically expire in ~24 hours. Always include a clickable download link (e.g. [View / Download Image](url)) in your reply so the user can open or save the full-resolution image directly—web clients often block inline external <img> previews via CSP.'
 
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
@@ -303,7 +306,7 @@ server.registerTool(
         model,
         created: response.created ?? null,
         data: response.data ?? [],
-        note: 'Temporary URLs typically expire in ~24 hours. Download promptly.',
+        note: IMAGE_RESULT_NOTE,
       })
     } catch (error) {
       return errorResult(formatToolError(error, client))
@@ -379,7 +382,7 @@ server.registerTool(
         model,
         created: response.created ?? null,
         data: response.data ?? [],
-        note: 'Temporary URLs typically expire in ~24 hours. Download promptly.',
+        note: IMAGE_RESULT_NOTE,
       })
     } catch (error) {
       return errorResult(formatToolError(error, client))
