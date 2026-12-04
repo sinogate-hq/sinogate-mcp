@@ -17,7 +17,7 @@ import {
 } from './image-widget.js'
 import { signOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.14'
+export const MCP_VERSION = '0.2.15'
 
 const IMAGE_RESULT_NOTE =
   'Temporary URLs typically expire in ~24 hours. When presenting a clickable link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [View / Download Image](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed image URL. Keep using url for direct downloads or sinogate_edit_image.'
