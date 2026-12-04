@@ -8,7 +8,7 @@ import {
   type SinoGateClient,
 } from './sinogate-client.js'
 
-export const MCP_VERSION = '0.2.8'
+export const MCP_VERSION = '0.2.9'
 
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
@@ -422,7 +422,7 @@ server.registerTool(
       ).min(1).max(3).optional()
         .describe('Optional reference video URL(s) (1–3 public HTTPS MP4 URLs, e.g. the temporary url returned by a previous sinogate_get_video_status / sinogate_download_video call) for video editing, outfit/color changes, or motion reference on multimodal video models (Seedance 2.0, Wan 3.0). Cannot be combined with image_url.'),
       extra: z.record(z.string(), z.unknown()).optional()
-        .describe('Optional provider passthrough allowlist (e.g. reference_images, audio, seed, end_img_url). Unknown keys are rejected by the API.'),
+        .describe('Optional provider passthrough allowlist (e.g. reference_images, audio, seed, end_img_url; Seedance 2.5 also accepts draft, draft_task_id, omni_reference_task_type ("auto"|"edit"|"extend"), output_format ("mp4"|"mov")). Unknown keys are rejected by the API.'),
       idempotency_key: z.string().min(1).max(128).optional()
         .describe('Optional Idempotency-Key header to prevent duplicate charges on replay. Reusing a key with different params returns 422.'),
     },
@@ -569,6 +569,29 @@ server.registerTool(
         content_url: client.videoContentUrl(id),
         note: 'Prefer url for direct download, or content_url with the same Bearer API key. The platform does not store the file.',
       })
+    } catch (error) {
+      return errorResult(formatToolError(error, client))
+    }
+  },
+)
+
+server.registerTool(
+  'sinogate_get_balance',
+  {
+    title: 'Get account balance and key quota',
+    description: 'Read the current prepaid balance, currency, top-up URL, and API key / OAuth credential spend-cap status via GET /v1/balance. Safe read-only call with no charges.',
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    inputSchema: {},
+  },
+  async () => {
+    try {
+      const balance = await client.getBalance()
+      return jsonResult(balance)
     } catch (error) {
       return errorResult(formatToolError(error, client))
     }
