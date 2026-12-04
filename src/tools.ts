@@ -17,10 +17,26 @@ import {
 } from './image-widget.js'
 import { signOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.13'
+export const MCP_VERSION = '0.2.14'
 
 const IMAGE_RESULT_NOTE =
   'Temporary URLs typically expire in ~24 hours. When presenting a clickable link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [View / Download Image](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed image URL. Keep using url for direct downloads or sinogate_edit_image.'
+
+const VIDEO_OPEN_URL_NOTE =
+  'Temporary MP4 URLs typically expire in ~24 hours. When presenting a clickable download link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [Watch / Download Video](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed URL. Keep using url for direct downloads or reference_videos.'
+
+function attachVideoOpenUrl<T extends { status?: string; url?: string | null }>(
+  job: T,
+  portalUrl: string,
+): T & { open_url?: string; note?: string } {
+  if (job.status === 'succeeded' && typeof job.url === 'string' && job.url) {
+    const openUrl = signOpenLink(portalUrl, job.url)
+    if (openUrl) {
+      return { ...job, open_url: openUrl, note: VIDEO_OPEN_URL_NOTE }
+    }
+  }
+  return job
+}
 
 function attachOpenUrls(
   items: Array<{ url?: string; b64_json?: string; revised_prompt?: string; size?: string }>,
@@ -520,7 +536,7 @@ server.registerTool(
   },
   async ({ id }) => {
     try {
-      const job = await client.getVideo(id)
+      const job = attachVideoOpenUrl(await client.getVideo(id), client.portalUrl)
       const hint = job.error ? errorHintOf(job.error, client) : undefined
       return jsonResult(hint ? { ...job, hint } : job)
     } catch (error) {
@@ -613,14 +629,18 @@ server.registerTool(
           note: 'Video is not ready to download yet. Poll sinogate_get_video_status; do not auto-resubmit.',
         })
       }
+      const openUrl = signOpenLink(client.portalUrl, job.url)
       return jsonResult({
         id: job.id,
         status: job.status,
         ready: true,
         url: job.url,
+        ...(openUrl ? { open_url: openUrl } : {}),
         url_expires_hint: job.url_expires_hint ?? 'Temporary URL; download promptly.',
         content_url: client.videoContentUrl(id),
-        note: 'Prefer url for direct download, or content_url with the same Bearer API key. The platform does not store the file.',
+        note: openUrl
+          ? VIDEO_OPEN_URL_NOTE
+          : 'Prefer url for direct download, or content_url with the same Bearer API key. The platform does not store the file.',
       })
     } catch (error) {
       return errorResult(formatToolError(error, client))
