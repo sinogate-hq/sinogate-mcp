@@ -8,7 +8,15 @@ import {
   type SinoGateClient,
 } from './sinogate-client.js'
 
-export const MCP_VERSION = '0.2.11'
+import {
+  IMAGE_WIDGET_HTML,
+  IMAGE_WIDGET_MIME_TYPE,
+  IMAGE_WIDGET_RESOURCE_META,
+  IMAGE_WIDGET_URI,
+  imageToolMeta,
+} from './image-widget.js'
+
+export const MCP_VERSION = '0.2.12'
 
 const IMAGE_RESULT_NOTE =
   'Temporary URLs typically expire in ~24 hours. Always include a clickable download link (e.g. [View / Download Image](url)) in your reply so the user can open or save the full-resolution image directly—web clients often block inline external <img> previews via CSP.'
@@ -36,6 +44,26 @@ export function createMcpServer(client: SinoGateClient): McpServer {
 }
 
 function registerTools(server: McpServer, client: SinoGateClient) {
+server.registerResource(
+  'sinogate-image-preview',
+  IMAGE_WIDGET_URI,
+  {
+    title: 'SinoGate Image Preview',
+    description: 'Inline high-resolution preview card for generated and edited images.',
+    mimeType: IMAGE_WIDGET_MIME_TYPE,
+  },
+  async () => ({
+    contents: [
+      {
+        uri: IMAGE_WIDGET_URI,
+        mimeType: IMAGE_WIDGET_MIME_TYPE,
+        text: IMAGE_WIDGET_HTML,
+        _meta: IMAGE_WIDGET_RESOURCE_META,
+      },
+    ],
+  }),
+)
+
 server.registerTool(
   'sinogate_chat',
   {
@@ -262,6 +290,7 @@ server.registerTool(
       idempotentHint: false,
       openWorldHint: false,
     },
+    _meta: imageToolMeta('Generating image…', 'Image ready'),
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID (modalities includes image), for example qwen-image-3.0.'),
       prompt: z.string().min(1).max(10_000).describe('Image description (Chinese or English).'),
@@ -302,12 +331,16 @@ server.registerTool(
         ...(background === undefined ? {} : { background }),
         ...(output_format === undefined ? {} : { output_format }),
       })
-      return jsonResult({
+      const payload = {
         model,
         created: response.created ?? null,
         data: response.data ?? [],
         note: IMAGE_RESULT_NOTE,
-      })
+      }
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+        structuredContent: payload,
+      }
     } catch (error) {
       return errorResult(formatToolError(error, client))
     }
@@ -325,6 +358,7 @@ server.registerTool(
       idempotentHint: false,
       openWorldHint: true,
     },
+    _meta: imageToolMeta('Editing image…', 'Edited image ready'),
     inputSchema: {
       model: z.string().min(1).max(256).describe('Image model ID with max_input_images > 0 from sinogate_list_models(modality="image").'),
       prompt: z.string().max(10_000).optional().describe('Edit instruction (Chinese or English). Optional only when layer_decomposition=true.'),
@@ -378,12 +412,16 @@ server.registerTool(
         ...(background === undefined ? {} : { background }),
         ...(output_format === undefined ? {} : { output_format }),
       })
-      return jsonResult({
+      const payload = {
         model,
         created: response.created ?? null,
         data: response.data ?? [],
         note: IMAGE_RESULT_NOTE,
-      })
+      }
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+        structuredContent: payload,
+      }
     } catch (error) {
       return errorResult(formatToolError(error, client))
     }
