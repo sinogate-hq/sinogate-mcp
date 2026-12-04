@@ -15,9 +15,16 @@ import {
   IMAGE_WIDGET_URI,
   imageToolMeta,
 } from './image-widget.js'
+import {
+  VIDEO_WIDGET_HTML,
+  VIDEO_WIDGET_MIME_TYPE,
+  VIDEO_WIDGET_RESOURCE_META,
+  VIDEO_WIDGET_URI,
+  videoToolMeta,
+} from './video-widget.js'
 import { signOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.15'
+export const MCP_VERSION = '0.2.16'
 
 const IMAGE_RESULT_NOTE =
   'Temporary URLs typically expire in ~24 hours. When presenting a clickable link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [View / Download Image](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed image URL. Keep using url for direct downloads or sinogate_edit_image.'
@@ -87,6 +94,26 @@ server.registerResource(
         mimeType: IMAGE_WIDGET_MIME_TYPE,
         text: IMAGE_WIDGET_HTML,
         _meta: IMAGE_WIDGET_RESOURCE_META,
+      },
+    ],
+  }),
+)
+
+server.registerResource(
+  'sinogate-video-preview',
+  VIDEO_WIDGET_URI,
+  {
+    title: 'SinoGate Video Preview',
+    description: 'Inline MP4 player card for generated and edited videos.',
+    mimeType: VIDEO_WIDGET_MIME_TYPE,
+  },
+  async () => ({
+    contents: [
+      {
+        uri: VIDEO_WIDGET_URI,
+        mimeType: VIDEO_WIDGET_MIME_TYPE,
+        text: VIDEO_WIDGET_HTML,
+        _meta: VIDEO_WIDGET_RESOURCE_META,
       },
     ],
   }),
@@ -613,6 +640,7 @@ server.registerTool(
       idempotentHint: true,
       openWorldHint: false,
     },
+    _meta: videoToolMeta('Loading video…', 'Video ready'),
     inputSchema: {
       id: z.string().min(1).max(128).describe('Video job id (vid_…).'),
     },
@@ -621,17 +649,22 @@ server.registerTool(
     try {
       const job = await client.getVideo(id)
       if (job.status !== 'succeeded' || typeof job.url !== 'string' || !job.url) {
-        return jsonResult({
+        const notReady = {
           id: job.id,
           status: job.status,
           ready: false,
           error: job.error ?? null,
           note: 'Video is not ready to download yet. Poll sinogate_get_video_status; do not auto-resubmit.',
-        })
+        }
+        return {
+          content: [{ type: 'text' as const, text: JSON.stringify(notReady, null, 2) }],
+          structuredContent: notReady,
+        }
       }
       const openUrl = signOpenLink(client.portalUrl, job.url)
-      return jsonResult({
+      const payload = {
         id: job.id,
+        ...(typeof job.model === 'string' && job.model ? { model: job.model } : {}),
         status: job.status,
         ready: true,
         url: job.url,
@@ -641,7 +674,11 @@ server.registerTool(
         note: openUrl
           ? VIDEO_OPEN_URL_NOTE
           : 'Prefer url for direct download, or content_url with the same Bearer API key. The platform does not store the file.',
-      })
+      }
+      return {
+        content: [{ type: 'text' as const, text: JSON.stringify(payload, null, 2) }],
+        structuredContent: payload,
+      }
     } catch (error) {
       return errorResult(formatToolError(error, client))
     }
