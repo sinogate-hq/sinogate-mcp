@@ -10,6 +10,7 @@ import {
   type SinoGateClientOptions,
 } from './sinogate-client.js'
 import { createMcpServer, MCP_VERSION } from './tools.js'
+import { verifyOpenLinkToken } from './open-link.js'
 
 const PORT = Number.parseInt(process.env.PORT ?? '3100', 10)
 const HOST = process.env.HOST?.trim() || '0.0.0.0'
@@ -275,6 +276,23 @@ const server = createServer((req, res) => {
 
   if (pathname === '/healthz' && req.method === 'GET') {
     sendJson(res, 200, { ok: true, version: MCP_VERSION })
+    return
+  }
+
+  if (pathname.startsWith('/mcp/open/') && (req.method === 'GET' || req.method === 'HEAD')) {
+    const token = pathname.slice('/mcp/open/'.length)
+    const verified = verifyOpenLinkToken(token)
+    if (!verified.ok) {
+      sendJson(res, verified.status, { error: verified.message })
+      return
+    }
+    res.writeHead(302, {
+      Location: verified.url,
+      'Cache-Control': 'private, max-age=300',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+    })
+    res.end()
     return
   }
 

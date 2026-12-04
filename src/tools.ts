@@ -15,11 +15,23 @@ import {
   IMAGE_WIDGET_URI,
   imageToolMeta,
 } from './image-widget.js'
+import { signOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.12'
+export const MCP_VERSION = '0.2.13'
 
 const IMAGE_RESULT_NOTE =
-  'Temporary URLs typically expire in ~24 hours. Always include a clickable download link (e.g. [View / Download Image](url)) in your reply so the user can open or save the full-resolution image directly—web clients often block inline external <img> previews via CSP.'
+  'Temporary URLs typically expire in ~24 hours. When presenting a clickable link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [View / Download Image](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed image URL. Keep using url for direct downloads or sinogate_edit_image.'
+
+function attachOpenUrls(
+  items: Array<{ url?: string; b64_json?: string; revised_prompt?: string; size?: string }>,
+  portalUrl: string,
+) {
+  return items.map((item) => {
+    if (!item.url) return item
+    const openUrl = signOpenLink(portalUrl, item.url)
+    return openUrl ? { ...item, open_url: openUrl } : item
+  })
+}
 
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
@@ -334,7 +346,7 @@ server.registerTool(
       const payload = {
         model,
         created: response.created ?? null,
-        data: response.data ?? [],
+        data: attachOpenUrls(response.data ?? [], client.portalUrl),
         note: IMAGE_RESULT_NOTE,
       }
       return {
@@ -415,7 +427,7 @@ server.registerTool(
       const payload = {
         model,
         created: response.created ?? null,
-        data: response.data ?? [],
+        data: attachOpenUrls(response.data ?? [], client.portalUrl),
         note: IMAGE_RESULT_NOTE,
       }
       return {
