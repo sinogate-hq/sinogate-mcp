@@ -123,6 +123,7 @@ export function brandLabelForHostname(hostname: string): string {
 }
 
 const REQUEST_TIMEOUT_MS = 45_000
+const CHAT_TIMEOUT_MS = 120_000
 const IMAGE_TIMEOUT_MS = 120_000
 const MAX_RESPONSE_BYTES = 5_000_000
 
@@ -435,7 +436,7 @@ export class SinoGateClient {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}` },
       body: JSON.stringify(request),
-    })
+    }, CHAT_TIMEOUT_MS)
   }
 
   async generateImage(request: ImageGenerationRequest): Promise<ImageGenerationResponse> {

@@ -8,7 +8,7 @@ import {
   type SinoGateClient,
 } from './sinogate-client.js'
 
-export const MCP_VERSION = '0.2.9'
+export const MCP_VERSION = '0.2.10'
 
 const messageSchema = z.object({
   role: z.enum(['system', 'user', 'assistant', 'tool']),
@@ -193,7 +193,7 @@ server.registerTool(
   'sinogate_compare',
   {
     title: 'Compare models',
-    description: 'Run the same prompt against 2 to 4 model IDs in parallel. Returns each answer, latency, and token usage; calls are billed to the configured account.',
+    description: 'Run the same prompt against 2 to 4 model IDs in parallel. Returns each answer, latency, and token usage; calls are billed to the configured account. For fast, reliable side-by-side comparison (especially with reasoning/thinking models), prefer setting thinking: false or a reasonable max_tokens (e.g. 1500) unless the user explicitly asks for deep thinking or long-form output.',
     annotations: {
       readOnlyHint: false,
       destructiveHint: false,
