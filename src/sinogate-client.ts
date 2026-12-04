@@ -493,6 +493,13 @@ export class SinoGateClient {
     })
   }
 
+  async getBalance(): Promise<Record<string, unknown>> {
+    return this.requestJson<Record<string, unknown>>(new URL('/v1/balance', this.apiRoot), {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${this.apiKey}` },
+    })
+  }
+
   /** Absolute URL for GET /v1/videos/{id}/content (agent downloads; this server does not stream MP4). */
   videoContentUrl(id: string): string {
     const pathId = encodeURIComponent(id.trim())
