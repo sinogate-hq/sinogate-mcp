@@ -163,7 +163,7 @@ server.registerTool(
 )
 
 const DEFAULT_IMAGE_MODEL = 'dola-seedream-5-5-261028'
-const DEFAULT_VIDEO_MODEL = 'dreamina-seedance-2-0-mini-260615'
+const DEFAULT_VIDEO_MODEL = 'dreamina-seedance-2-0-fast-260128'
 
 function configuredDefaultModel(modality: 'image' | 'video'): string {
   if (modality === 'image') {
@@ -501,7 +501,7 @@ server.registerTool(
       openWorldHint: true,
     },
     inputSchema: {
-      model: z.string().min(1).max(256).describe('Video model ID (modalities includes video), for example dreamina-seedance-2-0-mini-260615 or wan3.0-video.'),
+      model: z.string().min(1).max(256).describe('Video model ID (modalities includes video), for example dreamina-seedance-2-0-fast-260128 or wan3.0-video.'),
       prompt: z.string().min(1).max(10_000).describe('Video description or edit instruction (Chinese or English). When using reference_videos, refer to them as "视频1" / "Video 1".'),
       duration: z.number().int().min(2).max(30).optional().describe('Length in seconds (default 5; check video_options.durations from sinogate_list_models for model limits).'),
       resolution: z.enum(['480P', '720P', '1080P']).optional()
