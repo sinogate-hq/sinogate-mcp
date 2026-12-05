@@ -1,6 +1,6 @@
 {
   "name": "@sinogate/mcp",
-  "version": "0.2.21",
+  "version": "0.2.22",
   "description": "Use SinoGate / 深空渡 chat, image, and video APIs from MCP clients",
   "license": "MIT",
   "type": "module",

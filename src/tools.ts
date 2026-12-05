@@ -24,7 +24,7 @@ import {
 } from './video-widget.js'
 import { signOpenLink, unwrapOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.21'
+export const MCP_VERSION = '0.2.22'
 
 const IMAGE_RESULT_NOTE =
   'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). The chat host drops raw tool output on later turns, so keeping this link in your reply is REQUIRED for the user to ask follow-up "animate it" / "edit it" requests without losing the image. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'
@@ -35,11 +35,14 @@ const VIDEO_OPEN_URL_NOTE =
 function attachVideoOpenUrl<T extends { status?: string; url?: string | null }>(
   job: T,
   portalUrl: string,
-): T & { open_url?: string; note?: string } {
+): T & { open_url?: string; next_step?: string; note?: string } {
   if (job.status === 'succeeded' && typeof job.url === 'string' && job.url) {
     const openUrl = signOpenLink(portalUrl, job.url)
-    if (openUrl) {
-      return { ...job, open_url: openUrl, note: VIDEO_OPEN_URL_NOTE }
+    return {
+      ...job,
+      ...(openUrl ? { open_url: openUrl } : {}),
+      next_step: 'Video is ready! Call sinogate_download_video with this id now to display the inline MP4 player widget for the user.',
+      note: VIDEO_OPEN_URL_NOTE,
     }
   }
   return job
