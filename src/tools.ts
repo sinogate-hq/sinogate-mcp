@@ -22,12 +22,12 @@ import {
   VIDEO_WIDGET_URI,
   videoToolMeta,
 } from './video-widget.js'
-import { signOpenLink } from './open-link.js'
+import { signOpenLink, unwrapOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.19'
+export const MCP_VERSION = '0.2.20'
 
 const IMAGE_RESULT_NOTE =
-  'The preview widget already displays the image(s) inline. Do NOT output Markdown image syntax (![...](...)) in your text reply because web chat blocks external <img> tags and shows a broken box. If you include a text download link, ALWAYS use open_url (e.g. [Open / Download Image](open_url)). Keep using url for direct downloads or sinogate_edit_image. Temporary URLs expire in ~24 hours.'
+  'The preview widget already displays the image(s) inline. Do NOT output Markdown image syntax (![...](...)) in your text reply (web chat blocks external <img> tags). ALWAYS include a short clickable text link using open_url (e.g. [Open Full Image](open_url)) so the user and follow-up turns keep a reference to this image. If the user later asks to edit or animate this image, reuse its url or open_url directly—NEVER call sinogate_generate_image to regenerate a replacement image; if the URL is missing from context, ask the user to copy it from the card. Temporary URLs expire in ~24 hours.'
 
 const VIDEO_OPEN_URL_NOTE =
   'Temporary MP4 URLs typically expire in ~24 hours. When presenting a clickable download link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [Watch / Download Video](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed URL. Keep using url for direct downloads or reference_videos.'
@@ -452,10 +452,13 @@ server.registerTool(
     output_format,
   }) => {
     try {
+      const resolvedImage = Array.isArray(image)
+        ? image.map(unwrapOpenLink)
+        : unwrapOpenLink(image)
       const response = await client.editImage({
         model,
         ...(prompt === undefined ? {} : { prompt }),
-        image,
+        image: resolvedImage,
         ...(n === undefined ? {} : { n }),
         ...(size === undefined ? {} : { size }),
         response_format: 'url',
@@ -525,6 +528,15 @@ server.registerTool(
   },
   async ({ model, prompt, duration, resolution, ratio, callback_url, image_url, reference_videos, extra, idempotency_key }) => {
     try {
+      const resolvedExtra = extra ? { ...extra } : undefined
+      if (resolvedExtra && typeof resolvedExtra.end_img_url === 'string') {
+        resolvedExtra.end_img_url = unwrapOpenLink(resolvedExtra.end_img_url)
+      }
+      if (resolvedExtra && Array.isArray(resolvedExtra.reference_images)) {
+        resolvedExtra.reference_images = resolvedExtra.reference_images.map((item) =>
+          typeof item === 'string' ? unwrapOpenLink(item) : item,
+        )
+      }
       const job = await client.submitVideo({
         model,
         prompt,
@@ -532,9 +544,9 @@ server.registerTool(
         ...(resolution === undefined ? {} : { resolution }),
         ...(ratio === undefined ? {} : { ratio }),
         ...(callback_url === undefined ? {} : { callback_url }),
-        ...(image_url === undefined ? {} : { image_url }),
-        ...(reference_videos === undefined ? {} : { reference_videos }),
-        ...(extra === undefined ? {} : { extra }),
+        ...(image_url === undefined ? {} : { image_url: unwrapOpenLink(image_url) }),
+        ...(reference_videos === undefined ? {} : { reference_videos: reference_videos.map(unwrapOpenLink) }),
+        ...(resolvedExtra === undefined ? {} : { extra: resolvedExtra }),
       }, idempotency_key)
       return jsonResult({
         ...job,

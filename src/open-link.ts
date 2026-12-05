@@ -89,3 +89,24 @@ export function verifyOpenLinkToken(token: string): VerifyOpenLinkResult {
 
   return { ok: true, url: target.toString() }
 }
+
+/**
+ * If a client (e.g. ChatGPT Web on a follow-up turn) passes back our own
+ * stateless /mcp/open/<token> link as image_url / image / reference_videos,
+ * transparently unwrap it to the original signed upstream URL.
+ */
+export function unwrapOpenLink(input: string): string {
+  const trimmed = input.trim()
+  if (!trimmed.startsWith('https://')) return input
+  let parsed: URL
+  try {
+    parsed = new URL(trimmed)
+  } catch {
+    return input
+  }
+  const prefix = '/mcp/open/'
+  if (!parsed.pathname.startsWith(prefix)) return input
+  const token = parsed.pathname.slice(prefix.length)
+  const verified = verifyOpenLinkToken(token)
+  return verified.ok ? verified.url : input
+}
