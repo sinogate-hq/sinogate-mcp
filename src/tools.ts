@@ -24,10 +24,10 @@ import {
 } from './video-widget.js'
 import { signOpenLink, unwrapOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.20'
+export const MCP_VERSION = '0.2.21'
 
 const IMAGE_RESULT_NOTE =
-  'The preview widget already displays the image(s) inline. Do NOT output Markdown image syntax (![...](...)) in your text reply (web chat blocks external <img> tags). ALWAYS include a short clickable text link using open_url (e.g. [Open Full Image](open_url)) so the user and follow-up turns keep a reference to this image. If the user later asks to edit or animate this image, reuse its url or open_url directly—NEVER call sinogate_generate_image to regenerate a replacement image; if the URL is missing from context, ask the user to copy it from the card. Temporary URLs expire in ~24 hours.'
+  'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). The chat host drops raw tool output on later turns, so keeping this link in your reply is REQUIRED for the user to ask follow-up "animate it" / "edit it" requests without losing the image. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'
 
 const VIDEO_OPEN_URL_NOTE =
   'Temporary MP4 URLs typically expire in ~24 hours. When presenting a clickable download link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [Watch / Download Video](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed URL. Keep using url for direct downloads or reference_videos.'
