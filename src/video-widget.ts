@@ -313,7 +313,7 @@ export const VIDEO_WIDGET_HTML = `<!doctype html>
       openBtn.type = 'button';
       openBtn.className = 'btn';
       openBtn.textContent = tOpen;
-      openBtn.addEventListener('click', function () { openUrl(p.url); });
+      openBtn.addEventListener('click', function () { openUrl(p.open_url || p.url); });
       btns.appendChild(openBtn);
 
       var copyBtn = document.createElement('button');
