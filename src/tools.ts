@@ -24,10 +24,10 @@ import {
 } from './video-widget.js'
 import { signOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.18'
+export const MCP_VERSION = '0.2.19'
 
 const IMAGE_RESULT_NOTE =
-  'Temporary URLs typically expire in ~24 hours. When presenting a clickable link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [View / Download Image](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed image URL. Keep using url for direct downloads or sinogate_edit_image.'
+  'The preview widget already displays the image(s) inline. Do NOT output Markdown image syntax (![...](...)) in your text reply because web chat blocks external <img> tags and shows a broken box. If you include a text download link, ALWAYS use open_url (e.g. [Open / Download Image](open_url)). Keep using url for direct downloads or sinogate_edit_image. Temporary URLs expire in ~24 hours.'
 
 const VIDEO_OPEN_URL_NOTE =
   'Temporary MP4 URLs typically expire in ~24 hours. When presenting a clickable download link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [Watch / Download Video](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed URL. Keep using url for direct downloads or reference_videos.'
