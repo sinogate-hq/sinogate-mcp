@@ -325,8 +325,8 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
       img.alt = (p.model || 'Generated image') + ' #' + (idx + 1);
       img.loading = 'eager';
       img.addEventListener('load', notifyHeight);
-      if (item.url) {
-        img.addEventListener('click', function () { openUrl(item.url); });
+      if (item.open_url || item.url) {
+        img.addEventListener('click', function () { openUrl(item.open_url || item.url); });
       }
       wrap.appendChild(img);
       card.appendChild(wrap);
@@ -347,7 +347,7 @@ export const IMAGE_WIDGET_HTML = `<!doctype html>
         openBtn.type = 'button';
         openBtn.className = 'btn';
         openBtn.textContent = tOpen;
-        openBtn.addEventListener('click', function () { openUrl(item.url); });
+        openBtn.addEventListener('click', function () { openUrl(item.open_url || item.url); });
         btns.appendChild(openBtn);
 
         var copyBtn = document.createElement('button');
