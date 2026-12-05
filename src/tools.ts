@@ -24,7 +24,7 @@ import {
 } from './video-widget.js'
 import { signOpenLink, unwrapOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.22'
+export const MCP_VERSION = '0.2.23'
 
 const IMAGE_RESULT_NOTE =
   'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). The chat host drops raw tool output on later turns, so keeping this link in your reply is REQUIRED for the user to ask follow-up "animate it" / "edit it" requests without losing the image. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'

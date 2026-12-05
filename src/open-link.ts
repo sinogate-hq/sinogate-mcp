@@ -2,6 +2,27 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 
 const LINK_TTL_SECONDS = 24 * 60 * 60
 const MAX_URL_LENGTH = 4096
+const MAX_SHORT_LINKS = 2000
+
+type ShortEntry = {
+  url: string
+  expiresAtMs: number
+}
+
+const shortLinks = new Map<string, ShortEntry>()
+
+function pruneShortLinks(nowMs: number) {
+  for (const [id, entry] of shortLinks) {
+    if (entry.expiresAtMs <= nowMs) {
+      shortLinks.delete(id)
+    }
+  }
+  while (shortLinks.size >= MAX_SHORT_LINKS) {
+    const oldestKey = shortLinks.keys().next().value
+    if (!oldestKey) break
+    shortLinks.delete(oldestKey)
+  }
+}
 
 let cachedKey: Buffer | undefined
 
@@ -30,11 +51,17 @@ export function signOpenLink(portalUrl: string, targetUrl: string): string | und
   }
   if (parsed.protocol !== 'https:') return undefined
 
-  const exp = Math.floor(Date.now() / 1000) + LINK_TTL_SECONDS
-  const payload = Buffer.from(JSON.stringify({ u: targetUrl, e: exp }), 'utf8').toString('base64url')
-  const sig = computeSig(payload).toString('base64url')
+  const nowMs = Date.now()
+  if (shortLinks.size >= MAX_SHORT_LINKS) {
+    pruneShortLinks(nowMs)
+  }
+  const id = randomBytes(9).toString('base64url')
+  shortLinks.set(id, {
+    url: targetUrl,
+    expiresAtMs: nowMs + LINK_TTL_SECONDS * 1000,
+  })
   const origin = portalUrl.replace(/\/+$/, '')
-  return `${origin}/mcp/open/${payload}.${sig}`
+  return `${origin}/mcp/open/s/${id}`
 }
 
 export type VerifyOpenLinkResult =
@@ -44,6 +71,21 @@ export type VerifyOpenLinkResult =
 export function verifyOpenLinkToken(token: string): VerifyOpenLinkResult {
   if (!token || token.length > 8192) {
     return { ok: false, status: 400, message: 'Invalid link token.' }
+  }
+  if (token.startsWith('s/')) {
+    const id = token.slice(2)
+    if (!id || id.length > 32) {
+      return { ok: false, status: 400, message: 'Invalid short link ID.' }
+    }
+    const entry = shortLinks.get(id)
+    if (!entry) {
+      return { ok: false, status: 404, message: 'This temporary link was not found or has expired.' }
+    }
+    if (entry.expiresAtMs <= Date.now()) {
+      shortLinks.delete(id)
+      return { ok: false, status: 410, message: 'This temporary link has expired.' }
+    }
+    return { ok: true, url: entry.url }
   }
   const dot = token.lastIndexOf('.')
   if (dot <= 0 || dot >= token.length - 1) {
