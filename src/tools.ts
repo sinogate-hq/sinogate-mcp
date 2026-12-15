@@ -27,10 +27,10 @@ import { signOpenLink, unwrapOpenLink } from './open-link.js'
 export const MCP_VERSION = '0.2.23'
 
 const IMAGE_RESULT_NOTE =
-  'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). The chat host drops raw tool output on later turns, so keeping this link in your reply is REQUIRED for the user to ask follow-up "animate it" / "edit it" requests without losing the image. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'
+  'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). When passing this image into sinogate_submit_video (image_url / extra.reference_images) or sinogate_edit_image (image), PREFER passing open_url (the short /mcp/open/s/... link) rather than copying the long signed url — this MCP server automatically unwraps open_url to the exact raw signed URL before sending to upstream, preventing copy/truncation errors. The chat host drops raw tool output on later turns, so keeping open_url in your reply is REQUIRED for follow-up "animate it" / "edit it" requests. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'
 
 const VIDEO_OPEN_URL_NOTE =
-  'Temporary MP4 URLs typically expire in ~24 hours. When presenting a clickable download link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [Watch / Download Video](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed URL. Keep using url for direct downloads or reference_videos.'
+  'Temporary MP4 URLs typically expire in ~24 hours. When presenting a clickable download link in web chat (such as ChatGPT), ALWAYS use open_url (e.g. [Watch / Download Video](open_url)) instead of url so tracking parameters like utm_source do not invalidate the signed URL. You may also pass open_url directly to sinogate_submit_video(reference_videos=[...]) — this MCP server automatically unwraps it to the raw signed URL.'
 
 function attachVideoOpenUrl<T extends { status?: string; url?: string | null }>(
   job: T,
@@ -421,7 +421,7 @@ server.registerTool(
       model: z.string().min(1).max(256).describe('Image model ID with max_input_images > 0 from sinogate_list_models(modality="image").'),
       prompt: z.string().max(10_000).optional().describe('Edit instruction (Chinese or English). Optional only when layer_decomposition=true.'),
       image: z.union([z.string().min(1), z.array(z.string().min(1)).min(1)])
-        .describe('Reference image: data URL (image/jpeg|png|webp|bmp) or public HTTPS image URL (fetched by the upstream provider; must be reachable and unexpired). Array for multi-ref models.'),
+        .describe('Reference image: prefer open_url (/mcp/open/s/...) from a prior sinogate_generate_image / sinogate_edit_image call (auto-unwrapped server-side to the exact raw signed URL), or a data URL (image/jpeg|png|webp|bmp), or a public HTTPS image URL. Array for multi-ref models.'),
       n: z.number().int().min(1).max(15).optional().describe('Number of images (default 1; 1-4 normally, up to 15 when sequential_image_generation="auto").'),
       size: z.string().min(2).max(32).optional().describe('Exact size value declared in image_options.sizes from sinogate_list_models, or "auto" for layer_decomposition.'),
       response_format: z.enum(['url', 'b64_json']).optional().describe('url (default) or b64_json.'),
@@ -515,14 +515,14 @@ server.registerTool(
           || (value.length <= 2048 && /^https:\/\//i.test(value) && z.string().url().safeParse(value).success),
         { message: 'image_url must be a public https URL (max 2048 chars) or a base64 data:image/ URL' },
       ).optional()
-        .describe('Optional i2v first-frame / reference image: a public HTTPS URL, or a base64 data URL (data:image/jpeg|png|webp|bmp;base64,..., at most 20 MB decoded). Required for models whose id contains -i2v. Cannot be combined with reference_videos.'),
+        .describe('Optional i2v first-frame / reference image: prefer open_url (/mcp/open/s/...) from a prior sinogate_generate_image / sinogate_edit_image call (auto-unwrapped server-side to the exact raw signed URL), or a public HTTPS URL, or a base64 data URL (data:image/jpeg|png|webp|bmp;base64,..., at most 20 MB decoded). Required for models whose id contains -i2v. Cannot be combined with reference_videos.'),
       reference_videos: z.array(
         z.string().min(1).max(2048).refine(
           (value) => /^https:\/\//i.test(value) && z.string().url().safeParse(value).success,
           { message: 'Each reference_videos item must be a public https URL (max 2048 chars)' },
         ),
       ).min(1).max(3).optional()
-        .describe('Optional reference video URL(s) (1–3 public HTTPS MP4 URLs, e.g. the temporary url returned by a previous sinogate_get_video_status / sinogate_download_video call) for video editing, outfit/color changes, or motion reference on multimodal video models (Seedance 2.0, Wan 3.0). Cannot be combined with image_url.'),
+        .describe('Optional reference video URL(s) (1–3 public HTTPS MP4 URLs; open_url /mcp/open/s/... from a prior video call is preferred and auto-unwrapped server-side) for video editing, outfit/color changes, or motion reference on multimodal video models (Seedance 2.0, Wan 3.0). Cannot be combined with image_url.'),
       extra: z.record(z.string(), z.unknown()).optional()
         .describe('Optional provider passthrough allowlist (e.g. reference_images, audio, seed, end_img_url; Seedance 2.5 also accepts draft, draft_task_id, omni_reference_task_type ("auto"|"edit"|"extend"), output_format ("mp4"|"mov")). Unknown keys are rejected by the API.'),
       idempotency_key: z.string().min(1).max(128).optional()
@@ -532,11 +532,19 @@ server.registerTool(
   async ({ model, prompt, duration, resolution, ratio, callback_url, image_url, reference_videos, extra, idempotency_key }) => {
     try {
       const resolvedExtra = extra ? { ...extra } : undefined
+      if (resolvedExtra && typeof resolvedExtra.img_url === 'string') {
+        resolvedExtra.img_url = unwrapOpenLink(resolvedExtra.img_url)
+      }
       if (resolvedExtra && typeof resolvedExtra.end_img_url === 'string') {
         resolvedExtra.end_img_url = unwrapOpenLink(resolvedExtra.end_img_url)
       }
       if (resolvedExtra && Array.isArray(resolvedExtra.reference_images)) {
         resolvedExtra.reference_images = resolvedExtra.reference_images.map((item) =>
+          typeof item === 'string' ? unwrapOpenLink(item) : item,
+        )
+      }
+      if (resolvedExtra && Array.isArray(resolvedExtra.reference_videos)) {
+        resolvedExtra.reference_videos = resolvedExtra.reference_videos.map((item) =>
           typeof item === 'string' ? unwrapOpenLink(item) : item,
         )
       }
