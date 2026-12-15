@@ -24,7 +24,7 @@ import {
 } from './video-widget.js'
 import { signOpenLink, unwrapOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.23'
+export const MCP_VERSION = '0.2.24'
 
 const IMAGE_RESULT_NOTE =
   'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). When passing this image into sinogate_submit_video (image_url / extra.reference_images) or sinogate_edit_image (image), PREFER passing open_url (the short /mcp/open/s/... link) rather than copying the long signed url — this MCP server automatically unwraps open_url to the exact raw signed URL before sending to upstream, preventing copy/truncation errors. The chat host drops raw tool output on later turns, so keeping open_url in your reply is REQUIRED for follow-up "animate it" / "edit it" requests. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'
