@@ -506,8 +506,8 @@ server.registerTool(
       duration: z.number().int().min(2).max(30).optional().describe('Length in seconds (default 5; check video_options.durations from sinogate_list_models for model limits).'),
       resolution: z.enum(['480P', '720P', '1080P']).optional()
         .describe('Optional. Check video_options.resolutions from sinogate_list_models for this model before setting it. Omit to use the model default: 1080P if the model supports it, otherwise its highest supported resolution. Models reject values they do not support and the error lists the allowed ones.'),
-      ratio: z.enum(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9']).optional()
-        .describe('Aspect ratio (default 16:9). 21:9 is accepted only by models that list it.'),
+      ratio: z.enum(['16:9', '9:16', '1:1', '4:3', '3:4', '21:9', 'adaptive']).optional()
+        .describe('Aspect ratio (default 16:9; use "adaptive" for Seedance 2.5 image_url first-frame jobs, which is also auto-applied if omitted). 21:9 is accepted only by models that list it.'),
       callback_url: z.string().url().max(2048).optional()
         .describe('Optional public HTTPS webhook URL for terminal status. localhost/private networks are rejected by the API.'),
       image_url: z.string().min(1).max(28_000_000).refine(
@@ -540,12 +540,13 @@ server.registerTool(
           typeof item === 'string' ? unwrapOpenLink(item) : item,
         )
       }
+      const effectiveRatio = ratio ?? (image_url && /^doubao-seedance-2-5/i.test(model) ? 'adaptive' : undefined)
       const job = await client.submitVideo({
         model,
         prompt,
         ...(duration === undefined ? {} : { duration }),
         ...(resolution === undefined ? {} : { resolution }),
-        ...(ratio === undefined ? {} : { ratio }),
+        ...(effectiveRatio === undefined ? {} : { ratio: effectiveRatio }),
         ...(callback_url === undefined ? {} : { callback_url }),
         ...(image_url === undefined ? {} : { image_url: unwrapOpenLink(image_url) }),
         ...(reference_videos === undefined ? {} : { reference_videos: reference_videos.map(unwrapOpenLink) }),
