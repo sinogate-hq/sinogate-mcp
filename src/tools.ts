@@ -565,7 +565,7 @@ server.registerTool(
   'sinogate_get_video_status',
   {
     title: 'Get video job status',
-    description: 'Poll a video job by id. Status: queued → running → succeeded | failed | expired | cancelled. On succeeded, url is a temporary upstream MP4 link. On failed, error has code, message, retryable, and detail (the upstream reason when the provider rejected a parameter, e.g. an unsupported resolution). This tool does not wait or auto-retry.',
+    description: 'Poll a video job by id. Status: queued → running → succeeded | failed | expired | cancelled. By default waits up to 15 seconds (polling every 3s) for queued/running jobs to finish before returning, preventing rapid-fire polling loops; pass wait_seconds=0 for an instant check. On succeeded, url is a temporary upstream MP4 link. On failed, error has code, message, retryable, and detail.',
     annotations: {
       readOnlyHint: true,
       destructiveHint: false,
@@ -574,11 +574,21 @@ server.registerTool(
     },
     inputSchema: {
       id: z.string().min(1).max(128).describe('Video job id returned by sinogate_submit_video (vid_…).'),
+      wait_seconds: z.number().int().min(0).max(25).optional()
+        .describe('Seconds to wait for a queued/running job to finish before returning (default 15, max 25; pass 0 for an instant non-blocking check).'),
     },
   },
-  async ({ id }) => {
+  async ({ id, wait_seconds }) => {
     try {
-      const job = attachVideoOpenUrl(await client.getVideo(id), client.portalUrl)
+      const waitMs = Math.min(25, Math.max(0, wait_seconds ?? 15)) * 1000
+      const deadline = Date.now() + waitMs
+      let rawJob = await client.getVideo(id)
+      while ((rawJob.status === 'queued' || rawJob.status === 'running') && Date.now() < deadline) {
+        const sleepMs = Math.min(3000, Math.max(200, deadline - Date.now()))
+        await new Promise((resolve) => setTimeout(resolve, sleepMs))
+        rawJob = await client.getVideo(id)
+      }
+      const job = attachVideoOpenUrl(rawJob, client.portalUrl)
       const hint = job.error ? errorHintOf(job.error, client) : undefined
       return jsonResult(hint ? { ...job, hint } : job)
     } catch (error) {
