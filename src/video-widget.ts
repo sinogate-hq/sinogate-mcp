@@ -1,7 +1,12 @@
 import { IMAGE_WIDGET_DOMAINS } from './image-widget.js'
 
+/** Legacy ChatGPT Apps SDK resource (`openai/outputTemplate`). */
 export const VIDEO_WIDGET_URI = 'ui://widget/sinogate-video-preview.html'
 export const VIDEO_WIDGET_MIME_TYPE = 'text/html+skybridge'
+
+/** MCP Apps standard resource (`ui.resourceUri`). */
+export const VIDEO_MCP_APP_WIDGET_URI = 'ui://widget/sinogate-video-preview-mcp-app.html'
+export const VIDEO_MCP_APP_MIME_TYPE = 'text/html;profile=mcp-app'
 
 export const VIDEO_WIDGET_RESOURCE_META = {
   'openai/widgetCSP': {
@@ -21,13 +26,26 @@ export const VIDEO_WIDGET_RESOURCE_META = {
   },
 }
 
+/** Same CSP / chrome prefs; served under the MCP Apps MIME. */
+export const VIDEO_MCP_APP_RESOURCE_META = {
+  ui: {
+    csp: {
+      connectDomains: [] as string[],
+      resourceDomains: IMAGE_WIDGET_DOMAINS,
+    },
+    prefersBorder: true,
+  },
+}
+
 export function videoToolMeta(invoking: string, invoked: string) {
   return {
+    // Legacy hosts (ChatGPT Apps SDK era) read this field → skybridge resource.
     'openai/outputTemplate': VIDEO_WIDGET_URI,
     'openai/toolInvocation/invoking': invoking,
     'openai/toolInvocation/invoked': invoked,
+    // MCP Apps hosts read this field → mcp-app resource.
     ui: {
-      resourceUri: VIDEO_WIDGET_URI,
+      resourceUri: VIDEO_MCP_APP_WIDGET_URI,
     },
   }
 }

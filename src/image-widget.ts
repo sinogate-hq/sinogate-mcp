@@ -1,5 +1,10 @@
+/** Legacy ChatGPT Apps SDK resource (`openai/outputTemplate`). */
 export const IMAGE_WIDGET_URI = 'ui://widget/sinogate-image-preview.html'
 export const IMAGE_WIDGET_MIME_TYPE = 'text/html+skybridge'
+
+/** MCP Apps standard resource (`ui.resourceUri`). */
+export const IMAGE_MCP_APP_WIDGET_URI = 'ui://widget/sinogate-image-preview-mcp-app.html'
+export const IMAGE_MCP_APP_MIME_TYPE = 'text/html;profile=mcp-app'
 
 export const IMAGE_WIDGET_DOMAINS = [
   'https://*.volces.com',
@@ -28,13 +33,26 @@ export const IMAGE_WIDGET_RESOURCE_META = {
   },
 }
 
+/** Same CSP / chrome prefs; served under the MCP Apps MIME. */
+export const IMAGE_MCP_APP_RESOURCE_META = {
+  ui: {
+    csp: {
+      connectDomains: [] as string[],
+      resourceDomains: IMAGE_WIDGET_DOMAINS,
+    },
+    prefersBorder: true,
+  },
+}
+
 export function imageToolMeta(invoking: string, invoked: string) {
   return {
+    // Legacy hosts (ChatGPT Apps SDK era) read this field → skybridge resource.
     'openai/outputTemplate': IMAGE_WIDGET_URI,
     'openai/toolInvocation/invoking': invoking,
     'openai/toolInvocation/invoked': invoked,
+    // MCP Apps hosts read this field → mcp-app resource.
     ui: {
-      resourceUri: IMAGE_WIDGET_URI,
+      resourceUri: IMAGE_MCP_APP_WIDGET_URI,
     },
   }
 }

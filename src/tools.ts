@@ -9,6 +9,9 @@ import {
 } from './sinogate-client.js'
 
 import {
+  IMAGE_MCP_APP_MIME_TYPE,
+  IMAGE_MCP_APP_RESOURCE_META,
+  IMAGE_MCP_APP_WIDGET_URI,
   IMAGE_WIDGET_HTML,
   IMAGE_WIDGET_MIME_TYPE,
   IMAGE_WIDGET_RESOURCE_META,
@@ -16,6 +19,9 @@ import {
   imageToolMeta,
 } from './image-widget.js'
 import {
+  VIDEO_MCP_APP_MIME_TYPE,
+  VIDEO_MCP_APP_RESOURCE_META,
+  VIDEO_MCP_APP_WIDGET_URI,
   VIDEO_WIDGET_HTML,
   VIDEO_WIDGET_MIME_TYPE,
   VIDEO_WIDGET_RESOURCE_META,
@@ -24,7 +30,7 @@ import {
 } from './video-widget.js'
 import { signOpenLink, unwrapOpenLink } from './open-link.js'
 
-export const MCP_VERSION = '0.2.24'
+export const MCP_VERSION = '0.2.25'
 
 const IMAGE_RESULT_NOTE =
   'IMPORTANT: ALWAYS end your text reply with a single clickable link using open_url, e.g. [打开原图](open_url) or [Open Full Image](open_url). Do NOT use Markdown image syntax (![...](...)). When passing this image into sinogate_submit_video (image_url / extra.reference_images) or sinogate_edit_image (image), PREFER passing open_url (the short /mcp/open/s/... link) rather than copying the long signed url — this MCP server automatically unwraps open_url to the exact raw signed URL before sending to upstream, preventing copy/truncation errors. The chat host drops raw tool output on later turns, so keeping open_url in your reply is REQUIRED for follow-up "animate it" / "edit it" requests. Never regenerate a new image when asked to edit or animate an existing one. Temporary URLs expire in ~24 hours.'
@@ -87,7 +93,7 @@ server.registerResource(
   IMAGE_WIDGET_URI,
   {
     title: 'SinoGate Image Preview',
-    description: 'Inline high-resolution preview card for generated and edited images.',
+    description: 'Inline high-resolution preview card for generated and edited images (legacy skybridge).',
     mimeType: IMAGE_WIDGET_MIME_TYPE,
   },
   async () => ({
@@ -103,11 +109,31 @@ server.registerResource(
 )
 
 server.registerResource(
+  'sinogate-image-preview-mcp-app',
+  IMAGE_MCP_APP_WIDGET_URI,
+  {
+    title: 'SinoGate Image Preview (MCP Apps)',
+    description: 'Inline high-resolution preview card for generated and edited images (MCP Apps).',
+    mimeType: IMAGE_MCP_APP_MIME_TYPE,
+  },
+  async () => ({
+    contents: [
+      {
+        uri: IMAGE_MCP_APP_WIDGET_URI,
+        mimeType: IMAGE_MCP_APP_MIME_TYPE,
+        text: IMAGE_WIDGET_HTML,
+        _meta: IMAGE_MCP_APP_RESOURCE_META,
+      },
+    ],
+  }),
+)
+
+server.registerResource(
   'sinogate-video-preview',
   VIDEO_WIDGET_URI,
   {
     title: 'SinoGate Video Preview',
-    description: 'Inline MP4 player card for generated and edited videos.',
+    description: 'Inline MP4 player card for generated and edited videos (legacy skybridge).',
     mimeType: VIDEO_WIDGET_MIME_TYPE,
   },
   async () => ({
@@ -117,6 +143,26 @@ server.registerResource(
         mimeType: VIDEO_WIDGET_MIME_TYPE,
         text: VIDEO_WIDGET_HTML,
         _meta: VIDEO_WIDGET_RESOURCE_META,
+      },
+    ],
+  }),
+)
+
+server.registerResource(
+  'sinogate-video-preview-mcp-app',
+  VIDEO_MCP_APP_WIDGET_URI,
+  {
+    title: 'SinoGate Video Preview (MCP Apps)',
+    description: 'Inline MP4 player card for generated and edited videos (MCP Apps).',
+    mimeType: VIDEO_MCP_APP_MIME_TYPE,
+  },
+  async () => ({
+    contents: [
+      {
+        uri: VIDEO_MCP_APP_WIDGET_URI,
+        mimeType: VIDEO_MCP_APP_MIME_TYPE,
+        text: VIDEO_WIDGET_HTML,
+        _meta: VIDEO_MCP_APP_RESOURCE_META,
       },
     ],
   }),
